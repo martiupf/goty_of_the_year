@@ -1,4 +1,7 @@
 #include "player.h"
+#include "collider.h"
+#include "world.h"
+#include "game.h"
 #include <cmath>
 
 Player::Player(Vector3 start_position, Mesh* mesh)
@@ -6,8 +9,13 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     
     model.setTranslation(start_position);
     
-    velocity = 5.0f;
+    velocity = 7.5f;
     rotation = 0.0f;
+
+    vertical_velocity = 0.0f;
+    gravity = 48.0f;
+    is_grounded = false;
+    jump_pressed = false;
 
     is_collidable = true;
     collider_type = ColliderType::AABB_BOX;
@@ -20,23 +28,366 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     addChild(visual);
 }
 
+void Player::update(float delta_time)
+{
+    if (knockback_stun_timer > 0.0f) {
+        knockback_stun_timer -= delta_time;
+        if (knockback_stun_timer < 0.0f)
+            knockback_stun_timer = 0.0f;
+    }
+    if (current_hp > 0.0f && model.getTranslation().y <= DEADZONE_Y) {
+        takeDamage(current_hp);
+    }
+    if (flash_timer > 0.0f)
+        flash_timer -= delta_time;
+
+    if (ghost_delay > 0.0f) {
+        ghost_delay -= delta_time;
+    }
+    else if (ghost_hp > current_hp) {
+        ghost_hp += (current_hp - ghost_hp) * 6.0f * delta_time;
+        if (ghost_hp - current_hp < 0.1f)
+            ghost_hp = current_hp;
+    }
+
+    if (is_grounded && dash_time <= 0.0f) {
+        can_dash = true;
+    }
+
+    if (dash_cooldown > 0.0f)
+        dash_cooldown -= delta_time;
+
+    if (dash_time > 0.0f) {
+        dash_time -= delta_time;
+
+        float dash_speed = DASH_METERS / DASH_DURATION;
+        Vector3 movement = dash_dir * dash_speed * delta_time;
+
+        // Colisión eje X
+        Vector3 pos = model.getTranslation();
+        model.setTranslation(pos + Vector3(movement.x, 0.0f, 0.0f));
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                model.setTranslation(pos);
+                break;
+            }
+        }
+
+        // Colisión eje Z
+        pos = model.getTranslation();
+        model.setTranslation(pos + Vector3(0.0f, 0.0f, movement.z));
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                model.setTranslation(pos);
+                break;
+            }
+        }
+
+        // Mantener la rotación del modelo
+        Vector3 final_pos = model.getTranslation();
+        model.setTranslation(final_pos.x, final_pos.y, final_pos.z);
+        model.rotate(current_yaw, Vector3(0.0f, 1.0f, 0.0f));
+
+        if (dash_time <= 0.0f) {
+            dash_time = 0.0f;
+
+            if (can_jump_after_dash) {
+                if (jump_queued) {
+                    vertical_velocity = is_jump_held ? JUMP_SPEED : JUMP_RELEASE_SPEED;
+                    is_grounded = false;
+                    jump_hold_time = 0.0f;
+                    can_jump_after_dash = false;
+                    jump_queued = false;
+                    post_dash_jump_timer = 0.0f;
+                }
+                else {
+                    post_dash_jump_timer = 0.15f;
+                }
+            }
+        }
+
+        return; // Sale del update para no aplicar gravedad mientras dura el dash
+    }
+
+    if (post_dash_jump_timer > 0.0f) {
+        post_dash_jump_timer -= delta_time;
+        if (post_dash_jump_timer <= 0.0f) {
+            post_dash_jump_timer = 0.0f;
+            can_jump_after_dash = false;
+        }
+    }
+
+    if (punch_time > 0.0f) {
+        PunchOBB punch_obb = getPunchOBB();
+
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity == this)
+                continue;
+
+            // Evitar golpear dos veces al mismo objetivo con el mismo puñetazo
+            if (std::find(punch_hit_entities.begin(), punch_hit_entities.end(), map_entity) != punch_hit_entities.end())
+                continue;
+
+            if (testOBBvsAABB(punch_obb, map_entity->getAABB())) {
+                Player* target_player = dynamic_cast<Player*>(map_entity);
+                if (target_player) {
+                    target_player->takeDamage(PUNCH_DAMAGE);
+                    target_player->applyKnockback(punch_obb.forward);
+                    punch_hit_entities.push_back(map_entity);
+                }
+            }
+        }
+
+        punch_time -= delta_time;
+
+        if (punch_time <= 0.0f) {
+            punch_time = 0.0f;
+            punch_cooldown = PUNCH_RECOVERY;
+        }
+    }
+    else if (punch_cooldown > 0.0f) {
+        punch_cooldown -= delta_time;
+    }
+
+    // Aplicar desplazamiento horizontal por knockback
+    if (knockback_vel.length() > 0.05f) {
+        Vector3 kb_move = knockback_vel * delta_time;
+
+        // Colisión eje X
+        Vector3 pos = model.getTranslation();
+        model.setTranslation(pos + Vector3(kb_move.x, 0.0f, 0.0f));
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                model.setTranslation(pos);
+                knockback_vel.x = 0.0f;
+                break;
+            }
+        }
+
+        // Colisión eje Z
+        pos = model.getTranslation();
+        model.setTranslation(pos + Vector3(0.0f, 0.0f, kb_move.z));
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                model.setTranslation(pos);
+                knockback_vel.z = 0.0f;
+                break;
+            }
+        }
+
+        // Fricción para que el empuje decaiga suavemente
+        float friction = 7.0f;
+        float damping = friction * delta_time;
+        if (damping > 1.0f) damping = 1.0f;
+        knockback_vel = knockback_vel * (1.0f - damping);
+    }
+    else {
+        knockback_vel = Vector3(0.0f, 0.0f, 0.0f);
+    }
+
+    applyGravity(delta_time);
+    if (is_grounded) {
+        can_dash = true;
+        time_since_grounded = 0.0f;
+    }
+    else {
+        time_since_grounded += delta_time;
+    }
+    Entity::update(delta_time);
+}
+
 void Player::move(Vector3 direction, float delta_time) {
+    if (dash_time > 0.0f) return;
+    if (knockback_stun_timer > 0.0f) return;
     float length = sqrt(direction.x * direction.x + direction.z * direction.z);
 
     if (length > 0.0f) {
         direction.x /= length;
         direction.z /= length;
 
-        Vector3 current_position = model.getTranslation();
+        // 1. Calculamos hacia qué ángulo debe mirar según el movimiento
+        if (punch_time <= 0.0f) {
+            target_yaw = -atan2f(direction.x, direction.z);
+        }
+    }
+    else {
+        direction.x = 0.0f;
+        direction.z = 0.0f;
+    }
 
-        current_position = current_position + direction * delta_time * velocity;
-        model.setTranslation(current_position);
+    Vector3 movement = direction * velocity * delta_time;
+
+    // eje X
+    Vector3 position = model.getTranslation();
+    model.setTranslation(position + Vector3(movement.x, 0.0f, 0.0f));
+    bool collision_x = false;
+
+    for (Entity* map_entity : World::getInstance()->root->children) {
+        if (map_entity == this || !map_entity->is_collidable)
+            continue;
+
+        if (checkCollision(map_entity)) {
+            collision_x = true;
+            break;
+        }
+    }
+
+    if (collision_x)
+        model.setTranslation(position);
+
+    // eje Z
+    position = model.getTranslation();
+    model.setTranslation(position + Vector3(0.0f, 0.0f, movement.z));
+    bool collision_z = false;
+
+    for (Entity* map_entity : World::getInstance()->root->children) {
+        if (map_entity == this || !map_entity->is_collidable)
+            continue;
+
+        if (checkCollision(map_entity)) {
+            collision_z = true;
+            break;
+        }
+    }
+
+    if (collision_z)
+        model.setTranslation(position);
+
+    // 2. Interpolación suave del giro (estilo Fall Guys)
+    if (punch_time <= 0.0f) {
+        float diff = target_yaw - current_yaw;
+        while (diff > 3.14159265f)  diff -= 6.28318530f;
+        while (diff < -3.14159265f) diff += 6.28318530f;
+
+        float turn_speed = 50.0f;
+        float t = turn_speed * delta_time;
+        if (t > 1.0f) t = 1.0f;
+        current_yaw += diff * t;
+    }
+
+    // 3. Reconstruimos la matriz final con su posición válida y su rotación
+    Vector3 final_pos = model.getTranslation();
+    model.setTranslation(final_pos.x, final_pos.y, final_pos.z);
+    model.rotate(current_yaw, Vector3(0.0f, 1.0f, 0.0f));
+}
+
+void Player::jump(float delta_time) {
+    if (dash_time > 0.0f) {
+        if (!jump_pressed && can_jump_after_dash) {
+            jump_queued = true;
+            is_jump_held = true;
+        }
+        return;
+    }
+
+    if (!jump_pressed && (is_grounded || (can_jump_after_dash && post_dash_jump_timer > 0.0f))) {
+        vertical_velocity = JUMP_SPEED;
+        is_grounded = false;
+
+        is_jump_held = true;
+        jump_hold_time = 0.0f;
+
+        can_jump_after_dash = false;
+        jump_queued = false;
+        post_dash_jump_timer = 0.0f;
     }
 }
 
-void Player::update(double delta_time)
+void Player::stopJump() {
+    // Corte seco en el aire si sueltas el botón antes de agotar MAX_JUMP_HOLD
+    if (is_jump_held && vertical_velocity > JUMP_RELEASE_SPEED) {
+        vertical_velocity = JUMP_RELEASE_SPEED;
+    }
+    is_jump_held = false;
+}
+
+void Player::dash() {
+    if (!can_dash || dash_time > 0.0f || dash_cooldown > 0.0f)
+        return;
+
+    // Es dash terrestre si estás en el suelo o si jump() acaba de entrar unas milésimas antes (A+B)
+    bool grounded_dash = (is_grounded || time_since_grounded <= 0.06f);
+
+    if (grounded_dash) {
+        // No consume can_dash: mantiene el dash aéreo disponible al saltar
+        can_jump_after_dash = true;
+
+        // Si A entró justo antes que B en este frame, deja ese salto en cola para el final del dash
+        if (!is_grounded && vertical_velocity > 0.0f) {
+            jump_queued = true;
+        }
+    }
+    else {
+        can_dash = false;
+        can_jump_after_dash = false;
+        jump_queued = false;
+        is_jump_held = false;
+        jump_hold_time = MAX_JUMP_HOLD;
+    }
+
+    dash_time = DASH_DURATION;
+    dash_cooldown = 0.5f;
+    dash_dir = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+    vertical_velocity = 0.0f;
+    is_grounded = false;
+    time_since_grounded = 1.0f;
+}
+
+void Player::applyGravity(float delta_time)
 {
-    Entity::update(delta_time);
+    // Fase 1: Subida constante mientras mantienes pulsado el salto
+    if (is_jump_held && jump_hold_time < MAX_JUMP_HOLD) {
+        vertical_velocity = JUMP_SPEED;
+        jump_hold_time += delta_time;
+
+        if (jump_hold_time >= MAX_JUMP_HOLD) {
+            is_jump_held = false; // Termina la subida constante y empieza a actuar la gravedad
+        }
+    }
+    // Fase 2 y 3: Gravedad fuerte y límite de velocidad terminal al caer
+    else {
+        vertical_velocity -= gravity * delta_time;
+        if (vertical_velocity < MAX_FALL_SPEED) {
+            vertical_velocity = MAX_FALL_SPEED;
+        }
+    }
+
+    float movement_y = vertical_velocity * delta_time;
+
+    Vector3 position = model.getTranslation();
+    model.setTranslation(position + Vector3(0.0f, movement_y, 0.0f));
+    bool collision_y = false;
+
+    for (Entity* map_entity : World::getInstance()->root->children) {
+        if (map_entity == this || !map_entity->is_collidable)
+            continue;
+
+        if (checkCollision(map_entity)) {
+            collision_y = true;
+            break;
+        }
+    }
+
+    if (collision_y) {
+        model.setTranslation(position);
+
+        if (movement_y < 0.0f) {
+            is_grounded = true;
+        }
+        else if (movement_y > 0.0f) {
+            // Si chocas contra un techo subiendo, corta el impulso para no quedarte pegado
+            is_jump_held = false;
+        }
+
+        vertical_velocity = 0.0f;
+    }
+    else {
+        is_grounded = false;
+    }
+
+    Vector3 final_pos = model.getTranslation();
+    model.setTranslation(final_pos.x, final_pos.y, final_pos.z);
+    model.rotate(current_yaw, Vector3(0.0f, 1.0f, 0.0f));
 }
 
 //This render function will be eliminated when animations are implemented.
@@ -79,13 +430,34 @@ void Player::render(Camera* camera)
     glEnd();
 
     glColor3f(1.0f, 1.0f, 1.0f); // Restablecer color base
-}
 
-bool testAABBvsAABB(const AABB& a, const AABB& b)
-{
-    return (a.min.x <= b.max.x && a.max.x >= b.min.x) &&
-        (a.min.y <= b.max.y && a.max.y >= b.min.y) &&
-        (a.min.z <= b.max.z && a.max.z >= b.min.z);
+    if (punch_time > 0.0f) {
+        PunchOBB obb = getPunchOBB();
+        Vector3 rx = obb.right * obb.half_extents.x;
+        Vector3 ry = Vector3(0.0f, obb.half_extents.y, 0.0f);
+        Vector3 rz = obb.forward * obb.half_extents.z;
+
+        Vector3 p_corners[8] = {
+            obb.center - rx - ry - rz,
+            obb.center + rx - ry - rz,
+            obb.center + rx - ry + rz,
+            obb.center - rx - ry + rz,
+            obb.center - rx + ry - rz,
+            obb.center + rx + ry - rz,
+            obb.center + rx + ry + rz,
+            obb.center - rx + ry + rz
+        };
+
+        glColor3f(1.0f, 0.85f, 0.0f); // Amarillo
+        glBegin(GL_LINES);
+        for (int i = 0; i < 12; ++i) {
+            glVertex3fv(&p_corners[indices[i][0]].x);
+            glVertex3fv(&p_corners[indices[i][1]].x);
+        }
+        glEnd();
+    }
+
+    glColor3f(1.0f, 1.0f, 1.0f);
 }
 
 bool Player::checkCollision(Entity* map_entity)
@@ -97,4 +469,112 @@ bool Player::checkCollision(Entity* map_entity)
     }
 
     return false;
+}
+
+void Player::takeDamage(float amount)
+{
+    if (current_hp <= 0.0f) return;
+
+    current_hp -= amount;
+    if (current_hp < 0.0f) current_hp = 0.0f;
+
+    ghost_delay = 0.45f; // Espera 0.45s antes de bajar la barra secundaria
+    flash_timer = 0.12f; // Destello y vibración al recibir el golpe
+}
+
+void Player::punch()
+{
+    if (punch_time > 0.0f || punch_cooldown > 0.0f)
+        return;
+
+    punch_time = PUNCH_DURATION;
+    punch_hit_entities.clear();
+}
+
+PunchOBB Player::getPunchOBB()
+{
+    PunchOBB obb;
+    obb.forward = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+    obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
+
+    // Un poco más ancha (X), alta (Y) y larga (Z)
+    obb.half_extents = Vector3(0.6f, 0.6f, 1.2f);
+
+    Vector3 pos = model.getTranslation();
+    // Centrada delante del personaje a la altura del torso (sin desfase en Z global)
+    obb.center = pos + obb.forward * 1.1f + Vector3(0.0f, 1.1f, 0.0f);
+
+    return obb;
+}
+
+bool Player::testOBBvsAABB(const PunchOBB& obb, const AABB& aabb)
+{
+    float obb_min_y = obb.center.y - obb.half_extents.y;
+    float obb_max_y = obb.center.y + obb.half_extents.y;
+    if (obb_max_y < aabb.min.y || obb_min_y > aabb.max.y)
+        return false;
+
+    float aabb_cx = (aabb.min.x + aabb.max.x) * 0.5f;
+    float aabb_cz = (aabb.min.z + aabb.max.z) * 0.5f;
+    float aabb_hx = (aabb.max.x - aabb.min.x) * 0.5f;
+    float aabb_hz = (aabb.max.z - aabb.min.z) * 0.5f;
+
+    float dx = obb.center.x - aabb_cx;
+    float dz = obb.center.z - aabb_cz;
+
+    float axes[4][2] = {
+        { 1.0f, 0.0f },
+        { 0.0f, 1.0f },
+        { obb.right.x, obb.right.z },
+        { obb.forward.x, obb.forward.z }
+    };
+
+    for (int i = 0; i < 4; ++i) {
+        float ax = axes[i][0];
+        float az = axes[i][1];
+
+        float dist = fabsf(dx * ax + dz * az);
+
+        float r_aabb = aabb_hx * fabsf(ax) + aabb_hz * fabsf(az);
+
+        float r_obb = obb.half_extents.x * fabsf(obb.right.x * ax + obb.right.z * az)
+            + obb.half_extents.z * fabsf(obb.forward.x * ax + obb.forward.z * az);
+
+        if (dist > r_aabb + r_obb)
+            return false;
+    }
+
+    return true;
+}
+
+void Player::applyKnockback(Vector3 direction)
+{
+    // 0.0f cuando tienes 100% de vida -> 1.0f cuando tienes 0% de vida
+    float missing_hp_ratio = 1.0f - (current_hp / max_hp);
+    if (missing_hp_ratio < 0.0f) missing_hp_ratio = 0.0f;
+    if (missing_hp_ratio > 1.0f) missing_hp_ratio = 1.0f;
+
+    // Ajusta estos 4 valores a tu gusto para calibrar el lanzamiento
+    float min_horizontal = 15.0f;
+    float max_horizontal = 50.0f;
+    float min_vertical = 10.0f;
+    float max_vertical = 25.0f;
+
+    float horizontal_force = min_horizontal + (max_horizontal - min_horizontal) * missing_hp_ratio;
+    float vertical_force = min_vertical + (max_vertical - min_vertical) * missing_hp_ratio;
+
+    direction.y = 0.0f;
+    if (direction.length() > 0.001f) {
+        direction.normalize();
+    }
+
+    knockback_vel = direction * horizontal_force;
+    vertical_velocity = vertical_force;
+    is_grounded = false;
+
+    // Corta cualquier salto mantenido o dash en curso para que no pisen el impulso
+    is_jump_held = false;
+    jump_hold_time = MAX_JUMP_HOLD;
+    dash_time = 0.0f;
+    knockback_stun_timer = 0.2f + 0.25f * missing_hp_ratio;
 }

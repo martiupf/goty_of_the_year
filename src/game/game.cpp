@@ -22,10 +22,22 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 	frame = 0;
 	time = 0.0f;
 	elapsed_time = 0.0f;
+
 	mouse_locked = false;
+	SDL_ShowCursor(SDL_ENABLE);
+	SDL_SetRelativeMouseMode(SDL_FALSE);
 
 	glEnable(GL_CULL_FACE);
 	glEnable(GL_DEPTH_TEST);
+	
+	initTitle();
+}
+
+void Game::initTitle() {
+	start_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png") );
+}
+
+void Game::initBattle() {
 
 	float half_aspect = ((window_width - LINE_WIDTH) * 0.5f) / (float)window_height;
 
@@ -39,8 +51,7 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 
 	SDL_ShowCursor(!mouse_locked);
 
-
-	camera_mode = FREE_CAMERA;
+	camera_mode = THIRD_PERSON;
 
 	loadMap("data/testing_map.scene");
 	World* world = World::getInstance();
@@ -51,6 +62,11 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 
 	world->root->addChild(player1);
 	world->root->addChild(player2);
+}
+
+void Game::initVictoryScreen() {
+	replay_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
+	return_title_button = new Button(500, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
 }
 
 bool Game::loadMap(const char* scene_filepath)
@@ -72,41 +88,168 @@ bool Game::loadMap(const char* scene_filepath)
 		return false;
 	}
 
+	glDisable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+
+	if (!skybox_tex) {
+		skybox_tex = new Texture();
+	}
+
+	std::vector<std::string> faces = {
+		"data/skybox/right.png",  // +X
+		"data/skybox/left.png",   // -X
+		"data/skybox/top.png",    // +Y
+		"data/skybox/bottom.png", // -Y
+		"data/skybox/front.png",  // +Z
+		"data/skybox/back.png"    // -Z
+	};
+	skybox_tex->loadCubemap("skybox", faces);
+
+	glBindTexture(GL_TEXTURE_CUBE_MAP, skybox_tex->texture_id);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+	glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+
+	skybox_mesh = Mesh::Get("data/scene/aabb_Cubo.001/aabb_Cubo.001.obj");
+	skybox_shader = Shader::Get("data/shaders/skybox.vs", "data/shaders/skybox.fs");
+
 	std::cout << "[OK] Map successfully loaded: " << scene_filepath << std::endl;
 	return true;
+
 }
 
 void Game::renderScene(Camera* camera)
 {
 	camera->enable();
 	//This renders all meshes of the world
+	if (skybox_tex && skybox_mesh && skybox_shader) {
+		glDisable(GL_DEPTH_TEST);
+		glDepthMask(GL_FALSE);
+		glDisable(GL_CULL_FACE);
+
+		Matrix44 sky_model;
+		sky_model.setTranslation(camera->eye.x, camera->eye.y, camera->eye.z);
+		sky_model.scale(10.0f, 10.0f, 10.0f);
+
+		skybox_shader->enable();
+		skybox_shader->setUniform("u_viewprojection", camera->viewprojection_matrix);
+		skybox_shader->setUniform("u_model", sky_model);
+		skybox_shader->setTexture("u_texture", skybox_tex, 0);
+
+		skybox_mesh->render(GL_TRIANGLES);
+
+		skybox_shader->disable();
+
+		glDepthMask(GL_TRUE);
+		glEnable(GL_DEPTH_TEST);
+	}
 	World::getInstance()->render(camera);
 	drawGrid();
 }
 
 void Game::render(void)
 {
-	int viewport_width = (window_width - LINE_WIDTH) / 2;
-
 	glClearColor(0.0, 0.0, 0.0, 1.0);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-	glViewport(0, 0, viewport_width, window_height);
-	renderScene(camera1);
+	if (game_state == TITLE)
+	{
+		glViewport(0, 0, window_width, window_height);
 
-	glViewport(viewport_width + LINE_WIDTH, 0, viewport_width, window_height);
-	renderScene(camera2);
+		glDisable(GL_DEPTH_TEST);
+		glDisable(GL_LIGHTING);
 
-	glViewport(0, 0, window_width, window_height);
-	drawText(2, 2, getGPUStats(), Vector3(1, 1, 1), 2);
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadIdentity();
+		glOrtho(0, window_width, window_height, 0, -1, 1);
+
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadIdentity();
+
+		glDisable(GL_CULL_FACE);
+		glDisable(GL_DEPTH_TEST);
+		glUseProgram(0);
+
+		start_button->render();
+
+		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_CULL_FACE);
+
+		glPopMatrix();
+
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+
+		glMatrixMode(GL_MODELVIEW);
+
+		glEnable(GL_DEPTH_TEST);
+	}
+	else if (game_state == BATTLE)
+	{
+		int viewport_width = (window_width - LINE_WIDTH) / 2;
+
+		glViewport(0, 0, viewport_width, window_height);
+		renderScene(camera1);
+
+		glViewport(viewport_width + LINE_WIDTH, 0, viewport_width, window_height);
+		renderScene(camera2);
+
+		glViewport(0, 0, window_width, window_height);
+		renderHUD();
+	}
+	else if (game_state == VICTORY_SCREEN) {
+		glViewport(0, 0, window_width, window_height);
+
+		glDisable(GL_DEPTH_TEST);
+		glDisable(GL_LIGHTING);
+
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadIdentity();
+		glOrtho(0, window_width, window_height, 0, -1, 1);
+
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadIdentity();
+
+		glDisable(GL_CULL_FACE);
+		glDisable(GL_DEPTH_TEST);
+		glUseProgram(0);
+
+		replay_button->render();
+		return_title_button->render();
+
+		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_CULL_FACE);
+
+		glPopMatrix();
+
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+
+		glMatrixMode(GL_MODELVIEW);
+
+		glEnable(GL_DEPTH_TEST);
+	}
 
 	SDL_GL_SwapWindow(this->window);
 }
 
 void Game::update(double seconds_elapsed)
 {
+
+	if (game_state != BATTLE)
+		return;
+
+	seconds_elapsed = std::min(seconds_elapsed, 0.05);
+
 	float speed = (float)seconds_elapsed * mouse_speed;
+	
 	World::getInstance()->update((float)seconds_elapsed);
+
+	checkVictory();
 
 	angle += (float)seconds_elapsed * 10.0f;
 
@@ -136,30 +279,84 @@ void Game::update(double seconds_elapsed)
 	}
 
 	else if (camera_mode == THIRD_PERSON) {
-		
-		// PLAYER 1
-		Vector3 direction1(0, 0, 0);
-		// PROVISIONAL: movimiento WASD
-		if (Input::isKeyPressed(SDL_SCANCODE_W)) direction1.z -= 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_S)) direction1.z += 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_A)) direction1.x -= 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_D)) direction1.x += 1;
+		if (Input::isMousePressed(SDL_BUTTON_LEFT) || mouse_locked)
+		{
+			float sensitivity = 0.1f;
+			cam1_yaw -= Input::mouse_delta.x * 0.01f * sensitivity;
+			cam1_pitch -= Input::mouse_delta.y * 0.01f * sensitivity;
+
+			if (cam1_pitch < 0.05f) cam1_pitch = 0.05f;
+			if (cam1_pitch > 1.4f)  cam1_pitch = 1.4f;
+		}
+		// PLAYER 1 (movimiento relativo a cam1_yaw)
+		float input_z = 0.0f;
+		float input_x = 0.0f;
+
+		if (Input::isKeyPressed(SDL_SCANCODE_W)) input_z += 1.0f;
+		if (Input::isKeyPressed(SDL_SCANCODE_S)) input_z -= 1.0f;
+		if (Input::isKeyPressed(SDL_SCANCODE_A)) input_x += 1.0f;
+		if (Input::isKeyPressed(SDL_SCANCODE_D)) input_x -= 1.0f;
+
+		// Ejes horizontales de la cámara en el plano XZ
+		Vector3 forward(-sinf(cam1_yaw), 0.0f, cosf(cam1_yaw));
+		Vector3 left(cosf(cam1_yaw), 0.0f, sinf(cam1_yaw));
+
+		// Dirección final en coordenadas del mundo (se normaliza dentro de move)
+		Vector3 direction1 = (forward * input_z) + (left * input_x);
 
 		player1->move(direction1, seconds_elapsed);
 
-		// PLAYER 2
-		Vector3 direction2(0, 0, 0);
-		// PROVISIONAL: movimiento flechas
-		if (Input::isKeyPressed(SDL_SCANCODE_UP)) direction2.z -= 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_DOWN)) direction2.z += 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_LEFT)) direction2.x -= 1;
-		if (Input::isKeyPressed(SDL_SCANCODE_RIGHT)) direction2.x += 1;
+		if (Input::isKeyPressed(SDL_SCANCODE_SPACE)) {
+			player1->jump(seconds_elapsed);
+			player1->jump_pressed = true;
+		}
+		else {
+			player1->stopJump();
+			player1->jump_pressed = false;
+		}
 
+		// PLAYER 2 (movimiento relativo a cam2_yaw)
+		float input2_z = 0.0f;
+		float input2_x = 0.0f;
+
+		if (Input::gamepads[0].connected)
+		{
+			float deadzone = 0.2f;
+			float sensitivity = 2.5f; // radianes por segundo
+
+			float rx = Input::gamepads[0].axis[RIGHT_ANALOG_X];
+			float ry = Input::gamepads[0].axis[RIGHT_ANALOG_Y];
+
+			if (fabs(rx) > deadzone) cam2_yaw += rx * sensitivity * (float)seconds_elapsed;
+			if (fabs(ry) > deadzone) cam2_pitch += ry * sensitivity * (float)seconds_elapsed;
+
+			if (cam2_pitch < 0.05f) cam2_pitch = 0.05f;
+			if (cam2_pitch > 1.4f)  cam2_pitch = 1.4f;
+
+			float axis_x = Input::gamepads[0].axis[LEFT_ANALOG_X];
+			float axis_y = Input::gamepads[0].axis[LEFT_ANALOG_Y];
+
+			if (fabs(axis_y) > deadzone) input2_z = -axis_y;
+			if (fabs(axis_x) > deadzone) input2_x = -axis_x;
+
+
+			if (Input::gamepads[0].button[A_BUTTON]) {
+				player2->jump(seconds_elapsed);
+				player2->jump_pressed = true;
+			}
+			else {
+				player2->stopJump();
+				player2->jump_pressed = false;
+			};
+		}
+
+		Vector3 forward2(-sinf(cam2_yaw), 0.0f, cosf(cam2_yaw));
+		Vector3 left2(cosf(cam2_yaw), 0.0f, sinf(cam2_yaw));
+
+		Vector3 direction2 = (forward2 * input2_z) + (left2 * input2_x);
 		player2->move(direction2, seconds_elapsed);
 
-
-		updateThirdPersonCamera(camera1, player1);
-		updateThirdPersonCamera(camera2, player2);
+		updateOrbitCamera();
 	}
 }
 
@@ -177,6 +374,11 @@ void Game::onKeyDown(SDL_KeyboardEvent event)
 		}
 		else { camera_mode = FREE_CAMERA; }
 		break;
+	case SDLK_LSHIFT:
+		if (camera_mode == THIRD_PERSON) {
+			player1->dash();
+			break;
+		}
 	}
 }
 
@@ -184,12 +386,47 @@ void Game::onKeyUp(SDL_KeyboardEvent event) {}
 
 void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 {
-	if (event.button == SDL_BUTTON_MIDDLE)
-	{
+	if (game_state == TITLE) {
+		if (event.button == SDL_BUTTON_LEFT) {
+			if (start_button->is_clicked(event)){
+				game_state = BATTLE;
+				initBattle();
+				setMouseLocked(true);
+			}
+		}
+
+		return;
+	}
+	else if (game_state == VICTORY_SCREEN) {
+		if (event.button == SDL_BUTTON_LEFT) {
+			if (replay_button->is_clicked(event)) {
+				winner = NO_WINNER;
+				game_state = BATTLE;
+				initBattle();
+				setMouseLocked(true);
+			}
+
+			if (return_title_button->is_clicked(event)) {
+				winner = NO_WINNER;
+				game_state = TITLE;
+				initTitle();
+				setMouseLocked(false);
+			}
+		}
+	}
+
+	switch (event.button) {
+	case SDL_BUTTON_MIDDLE:
 		mouse_locked = !mouse_locked;
 		SDL_ShowCursor(!mouse_locked);
 		SDL_SetRelativeMouseMode((SDL_bool)(mouse_locked));
+		break;
+	case SDL_BUTTON_LEFT:
+		player1->punch(); break;
+	case SDL_BUTTON_RIGHT:
+		player1->punch(); break;
 	}
+	
 }
 
 void Game::onMouseButtonUp(SDL_MouseButtonEvent event) {}
@@ -199,7 +436,26 @@ void Game::onMouseWheel(SDL_MouseWheelEvent event)
 	mouse_speed *= event.y > 0 ? 1.1f : 0.9f;
 }
 
-void Game::onGamepadButtonDown(SDL_JoyButtonEvent event) {}
+void Game::onGamepadButtonDown(SDL_JoyButtonEvent event) {
+	switch (event.button)
+	{
+	case B_BUTTON:
+		if (camera_mode == THIRD_PERSON) {
+			player2->dash();
+			break;
+		}
+	case X_BUTTON:
+		if (camera_mode == THIRD_PERSON) {
+			player2->punch();
+			break;
+		}
+	case Y_BUTTON:
+		if (camera_mode == THIRD_PERSON) {
+			player2->punch();
+			break;
+		}
+	}
+}
 void Game::onGamepadButtonUp(SDL_JoyButtonEvent event) {}
 
 void Game::onResize(int width, int height)
@@ -219,10 +475,206 @@ void Game::setMouseLocked(bool must_lock)
 	mouse_locked = must_lock;
 }
 
-void Game::updateThirdPersonCamera(Camera* camera, Player* player) {
-	Vector3 target = player->model.getTranslation();
-	Vector3 offset(0.0f, 6.0f, 10.0f);
-	Vector3 camera_position = target + offset;
+void Game::checkVictory() {
+	if (player1->current_hp <= 0) {
+		winner = PLAYER_2;
+	}
+	else if (player2->current_hp <= 0) {
+		winner = PLAYER_1;
+	}
+	else {
+		return;
+	}
 
+	game_state = VICTORY_SCREEN;
+
+	setMouseLocked(false);
+	initVictoryScreen();
+}
+
+void Game::updateThirdPersonCamera(Camera* camera, Player* player) {
+	Vector3 target = player->model.getTranslation() + Vector3(0.0f,2.0f,0.0f);
+	Vector3 offset(0.0f, 6.0f, -10.0f);
+	Vector3 camera_position = target + offset;
+	
 	camera->lookAt(camera_position, target, Vector3(0.0f, 1.0f, 0.0f));
+}
+
+void Game::updateOrbitCamera() {
+	Vector3 target1 = player1->model.getTranslation() + Vector3(0.0f, 2.0f, 0.0f);
+	Vector3 target2 = player2->model.getTranslation() + Vector3(0.0f, 2.0f, 0.0f);
+
+	float distance = 11.0f;
+	Vector3 offset1;
+	offset1.x = distance * cosf(cam1_pitch) * sinf(cam1_yaw);
+	offset1.y = distance * sinf(cam1_pitch);
+	offset1.z = -distance * cosf(cam1_pitch) * cosf(cam1_yaw);
+	Vector3 offset2;
+	offset2.x = distance * cosf(cam2_pitch) * sinf(cam2_yaw);
+	offset2.y = distance * sinf(cam2_pitch);
+	offset2.z = -distance * cosf(cam2_pitch) * cosf(cam2_yaw);
+
+	Vector3 camera_position = target1 + offset1;
+	camera1->lookAt(camera_position, target1, Vector3(0.0f, 1.0f, 0.0f));
+	camera_position = target2 + offset2;
+	camera2->lookAt(camera_position, target2, Vector3(0.0f, 1.0f, 0.0f));
+}
+
+void Game::drawClippedBar(float x, float y, float full_w, float h, float clip_w,
+	float r_left, float g_left, float b_left,
+	float r_right, float g_right, float b_right,
+	float alpha, bool align_right)
+{
+	if (clip_w <= 0.0f || full_w <= 0.0f || h <= 0.0f) return;
+	if (clip_w > full_w) clip_w = full_w;
+
+	float x_start, x_end;
+	float r_start, g_start, b_start;
+	float r_end, g_end, b_end;
+
+	if (!align_right) {
+		// Anclada a la izquierda: se vacía de derecha a izquierda
+		float t = clip_w / full_w;
+		x_start = x;
+		x_end = x + clip_w;
+
+		r_start = r_left;
+		g_start = g_left;
+		b_start = b_left;
+
+		r_end = r_left + (r_right - r_left) * t;
+		g_end = g_left + (g_right - g_left) * t;
+		b_end = b_left + (b_right - b_left) * t;
+	}
+	else {
+		// Anclada a la derecha (centro): se vacía de izquierda a derecha
+		float t = (full_w - clip_w) / full_w;
+		x_start = x + (full_w - clip_w);
+		x_end = x + full_w;
+
+		r_start = r_left + (r_right - r_left) * t;
+		g_start = g_left + (g_right - g_left) * t;
+		b_start = b_left + (b_right - b_left) * t;
+
+		r_end = r_right;
+		g_end = g_right;
+		b_end = b_right;
+	}
+
+	glBegin(GL_QUADS);
+	glColor4f(r_start, g_start, b_start, alpha);
+	glVertex2f(x_start, y);
+	glVertex2f(x_start, y + h);
+
+	glColor4f(r_end, g_end, b_end, alpha);
+	glVertex2f(x_end, y + h);
+	glVertex2f(x_end, y);
+	glEnd();
+}
+
+void Game::renderHealthBar(Player* player, float x, float y, float width, float height, bool mirror)
+{
+	if (!player) return;
+
+	// Mantiene el efecto de vibración al recibir daño
+	if (player->flash_timer > 0.0f) {
+		x += sinf(player->flash_timer * 90.0f) * 2.0f;
+	}
+
+	float hp_ratio = std::max(0.0f, std::min(1.0f, player->current_hp / player->max_hp));
+	float ghost_ratio = std::max(0.0f, std::min(1.0f, player->ghost_hp / player->max_hp));
+
+	// Capa 1: Sombra paralela
+	drawClippedBar(x, y + (height * 0.12f), width, height, width,
+		0.0f, 0.0f, 0.0f,
+		0.0f, 0.0f, 0.0f,
+		0.28f, mirror);
+
+	// Capa 2: Fondo vacío oscuro (contrasta con la vida, el flash y la barra fantasma)
+	float bg_rl = 0.18f, bg_gl = 0.04f, bg_bl = 0.04f;
+	float bg_rr = 0.28f, bg_gr = 0.06f, bg_br = 0.06f;
+	if (mirror) {
+		std::swap(bg_rl, bg_rr);
+		std::swap(bg_gl, bg_gr);
+		std::swap(bg_bl, bg_br);
+	}
+	drawClippedBar(x, y, width, height, width,
+		bg_rl, bg_gl, bg_bl,
+		bg_rr, bg_gr, bg_br,
+		0.85f, mirror);
+
+	// Capa 3: Barra fantasma de daño retardado
+	if (ghost_ratio > hp_ratio) {
+		float gh_rl = 1.0f, gh_gl = 0.50f, gh_bl = 0.50f;
+		float gh_rr = 1.0f, gh_gr = 0.65f, gh_br = 0.65f;
+		if (mirror) {
+			std::swap(gh_rl, gh_rr);
+			std::swap(gh_gl, gh_gr);
+			std::swap(gh_bl, gh_br);
+		}
+		drawClippedBar(x, y, width, height, width * ghost_ratio,
+			gh_rl, gh_gl, gh_bl,
+			gh_rr, gh_gr, gh_br,
+			0.75f, mirror);
+	}
+
+	// Capa 4: Barra de vida principal (siempre visible sobre el fondo oscuro)
+	float r_l = 0.82f, g_l = 0.02f, b_l = 0.02f;
+	float r_r = 0.98f, g_r = 0.25f, b_r = 0.25f;
+
+	if (player->flash_timer > 0.0f) {
+		// Destello blanco/coral intenso que destaca tanto sobre el fondo oscuro como sobre el daño fantasma
+		r_l = 1.0f; g_l = 0.85f; b_l = 0.85f;
+		r_r = 1.0f; g_r = 1.0f;  b_r = 1.0f;
+	}
+
+	if (mirror) {
+		std::swap(r_l, r_r);
+		std::swap(g_l, g_r);
+		std::swap(b_l, b_r);
+	}
+
+	drawClippedBar(x, y, width, height, width * hp_ratio,
+		r_l, g_l, b_l,
+		r_r, g_r, b_r,
+		1.0f, mirror);
+}
+
+void Game::renderHUD()
+{
+	glViewport(0, 0, window_width, window_height);
+
+	glUseProgram(0);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_LIGHTING);
+	glDisable(GL_TEXTURE_2D);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	glOrtho(0, window_width, window_height, 0, -1, 1);
+
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+
+	float margin = 4.0f;
+	float bar_h = window_height * health_bar_height_ratio;
+
+	// Split-screen VERTICAL (Izquierda / Derecha)
+	float viewport_w = window_width * 0.5f;
+	float bar_w = viewport_w - (margin * 2.0f);
+
+	renderHealthBar(player1, margin, margin, bar_w, bar_h, true);               // Espejada: degradado y vaciado hacia el centro
+	renderHealthBar(player2, viewport_w + margin, margin, bar_w, bar_h, false); // Normal: degradado y vaciado hacia el centro
+
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glMatrixMode(GL_MODELVIEW);
+
+	glDisable(GL_BLEND);
+	glEnable(GL_DEPTH_TEST);
 }
