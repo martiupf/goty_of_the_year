@@ -1,6 +1,8 @@
 #include "game.h"
 #include "scene_parser/scene_parser.h"
 #include <cmath>
+#include <map>
+#include <tuple>
 
 #define LINE_WIDTH 4
 
@@ -8,6 +10,77 @@ float angle = 0;
 float mouse_speed = 100.0f;
 
 Game* Game::instance = NULL;
+
+static bool transferSkinningData(Mesh* target, const Mesh* source)
+{
+	if (!target || !source)
+	{
+		std::cerr << "[MARIO_SKIN] Cannot transfer skinning data: a mesh failed to load" << std::endl;
+		return false;
+	}
+
+	const size_t source_vertex_count = source->interleaved.empty() ? source->vertices.size() : source->interleaved.size();
+	const size_t target_vertex_count = target->interleaved.empty() ? target->vertices.size() : target->interleaved.size();
+	if (source->bones.size() != source_vertex_count || source->weights.size() != source_vertex_count)
+	{
+		std::cerr << "[MARIO_SKIN] Invalid source skinning data" << std::endl;
+		return false;
+	}
+
+	using PositionKey = std::tuple<float, float, float>;
+	std::map<PositionKey, size_t> source_vertices;
+	for (size_t i = 0; i < source_vertex_count; ++i)
+	{
+		const Vector4& current_weights = source->weights[i];
+		if (current_weights.x + current_weights.y + current_weights.z + current_weights.w <= 0.0f)
+			continue;
+
+		const Vector3& position = source->interleaved.empty() ? source->vertices[i] : source->interleaved[i].vertex;
+		const PositionKey key = std::make_tuple(position.x, position.y, position.z);
+		auto inserted = source_vertices.emplace(key, i);
+		if (!inserted.second)
+		{
+			const size_t existing = inserted.first->second;
+			const Vector4ub& existing_bones = source->bones[existing];
+			const Vector4ub& current_bones = source->bones[i];
+			const Vector4& existing_weights = source->weights[existing];
+			if (existing_bones.x != current_bones.x || existing_bones.y != current_bones.y ||
+				existing_bones.z != current_bones.z || existing_bones.w != current_bones.w ||
+				existing_weights.x != current_weights.x || existing_weights.y != current_weights.y ||
+				existing_weights.z != current_weights.z || existing_weights.w != current_weights.w)
+			{
+				std::cerr << "[MARIO_SKIN] Conflicting weights for a shared vertex" << std::endl;
+				return false;
+			}
+		}
+	}
+
+	std::vector<Vector4ub> bones(target_vertex_count);
+	std::vector<Vector4> weights(target_vertex_count);
+	for (size_t i = 0; i < target_vertex_count; ++i)
+	{
+		const Vector3& position = target->interleaved.empty() ? target->vertices[i] : target->interleaved[i].vertex;
+		auto source_vertex = source_vertices.find(std::make_tuple(position.x, position.y, position.z));
+		if (source_vertex == source_vertices.end())
+		{
+			std::cerr << "[MARIO_SKIN] No animation weights found for OBJ vertex " << i << std::endl;
+			return false;
+		}
+
+		bones[i] = source->bones[source_vertex->second];
+		weights[i] = source->weights[source_vertex->second];
+	}
+
+	target->bones.swap(bones);
+	target->weights.swap(weights);
+	target->bones_info = source->bones_info;
+	target->bind_matrix = source->bind_matrix;
+	target->uploadToVRAM();
+
+	std::cout << "[MARIO_SKIN] Applied animation weights to " << target_vertex_count
+		<< " OBJ vertices using " << source_vertices.size() << " weighted source positions" << std::endl;
+	return true;
+}
 
 Game::Game(int window_width, int window_height, SDL_Window* window)
 {
@@ -74,21 +147,23 @@ void Game::initBattle() {
 
 	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj"); // se podrian poner dos meshes diferentes
 
+	bool prev_use_bin = Mesh::use_binary;
+	Mesh::use_binary = false;
 	Mesh* player_mesh2 = Mesh::Get("data/mario/running.MESH");
-	std::cout << "Vertices: " << player_mesh2->vertices.size() << std::endl;
-	std::cout << "UVs: " << player_mesh2->uvs.size() << std::endl;
-	std::cout << "Submeshes: " << player_mesh2->submeshes.size() << std::endl;
-	std::cout << "Materials: " << player_mesh2->materials.size() << std::endl;
-	std::cout << "Bones: " << player_mesh2->bones_info.size() << std::endl;
+	Mesh::use_binary = prev_use_bin;
 
-	player1 = new Player(Vector3(-3, 0, 0), player_mesh2);
+	if (!transferSkinningData(player_mesh, player_mesh2))
+		return;
+
+	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
 	player1->animator.playAnimation("data/mario/running.skanim", true);
 	player2 = new Player(Vector3(3, 0, 0), player_mesh);
+	player2->visual->animator = nullptr;
 
 	world->root->addChild(player1);
 	world->root->addChild(player2);
 	
-	Mesh* jumper_mesh = Mesh::Get("data/mario/Untitled.obj");
+	Mesh* jumper_mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
 
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));

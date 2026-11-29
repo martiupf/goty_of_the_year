@@ -23,6 +23,7 @@ public:
 
     Weapon(WeaponType type, Mesh* mesh);
 
+
     void setOnGround(Vector3 position, Vector3 initial_velocity = Vector3(0.0f, 0.0f, 0.0f));
     void equip(Entity* owner, int slot);
     void update(float delta_time) override;

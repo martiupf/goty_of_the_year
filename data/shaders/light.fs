@@ -75,7 +75,8 @@ float computeShadow(vec3 world_pos, float NdotL)
 
 void main()
 {
-	vec4 color = u_color * texture2D(u_texture, v_uv);
+	vec4 tex = texture2D(u_texture, v_uv);
+	vec4 color = u_color * tex;
 	if (color.a < 0.01) discard;
 
 	vec3 N = normalize(v_normal);
