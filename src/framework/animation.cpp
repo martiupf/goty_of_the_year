@@ -507,11 +507,7 @@ Animation* Animation::Get(const char* filename)
 	return anim;
 }
 
-Animator::~Animator()
-{
-	delete current_animation;
-	delete target_animation;
-}
+Animator::~Animator() = default;
 
 void Animator::playAnimation(const char* path, bool loop, float transition, uint8 new_mask_layer, bool reset_time, bool force)
 {

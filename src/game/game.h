@@ -128,4 +128,8 @@ public:
 	//n
 	void updateThirdPersonCamera(Camera* camera, Player* player);
 
+private:
+	static bool transferSkinningDataByPosition(Mesh* target, const Mesh* source);
+	static void renderWeaponSlot(float x, float y, float size, bool occupied);
+
 };

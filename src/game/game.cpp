@@ -11,11 +11,11 @@ float mouse_speed = 100.0f;
 
 Game* Game::instance = NULL;
 
-static bool transferSkinningData(Mesh* target, const Mesh* source)
+bool Game::transferSkinningDataByPosition(Mesh* target, const Mesh* source)
 {
 	if (!target || !source)
 	{
-		std::cerr << "[MARIO_SKIN] Cannot transfer skinning data: a mesh failed to load" << std::endl;
+		std::cerr << "[SKINNING] Cannot transfer data: a mesh failed to load" << std::endl;
 		return false;
 	}
 
@@ -23,7 +23,7 @@ static bool transferSkinningData(Mesh* target, const Mesh* source)
 	const size_t target_vertex_count = target->interleaved.empty() ? target->vertices.size() : target->interleaved.size();
 	if (source->bones.size() != source_vertex_count || source->weights.size() != source_vertex_count)
 	{
-		std::cerr << "[MARIO_SKIN] Invalid source skinning data" << std::endl;
+		std::cerr << "[SKINNING] Invalid source skinning data" << std::endl;
 		return false;
 	}
 
@@ -49,7 +49,7 @@ static bool transferSkinningData(Mesh* target, const Mesh* source)
 				existing_weights.x != current_weights.x || existing_weights.y != current_weights.y ||
 				existing_weights.z != current_weights.z || existing_weights.w != current_weights.w)
 			{
-				std::cerr << "[MARIO_SKIN] Conflicting weights for a shared vertex" << std::endl;
+				std::cerr << "[SKINNING] Conflicting weights for a shared vertex" << std::endl;
 				return false;
 			}
 		}
@@ -63,7 +63,7 @@ static bool transferSkinningData(Mesh* target, const Mesh* source)
 		auto source_vertex = source_vertices.find(std::make_tuple(position.x, position.y, position.z));
 		if (source_vertex == source_vertices.end())
 		{
-			std::cerr << "[MARIO_SKIN] No animation weights found for OBJ vertex " << i << std::endl;
+			std::cerr << "[SKINNING] No animation weights found for target mesh vertex " << i << std::endl;
 			return false;
 		}
 
@@ -77,8 +77,8 @@ static bool transferSkinningData(Mesh* target, const Mesh* source)
 	target->bind_matrix = source->bind_matrix;
 	target->uploadToVRAM();
 
-	std::cout << "[MARIO_SKIN] Applied animation weights to " << target_vertex_count
-		<< " OBJ vertices using " << source_vertices.size() << " weighted source positions" << std::endl;
+	std::cout << "[SKINNING] Applied animation weights to " << target_vertex_count
+		<< " target mesh vertices using " << source_vertices.size() << " weighted source positions" << std::endl;
 	return true;
 }
 
@@ -149,10 +149,10 @@ void Game::initBattle() {
 
 	bool prev_use_bin = Mesh::use_binary;
 	Mesh::use_binary = false;
-	Mesh* player_mesh2 = Mesh::Get("data/mario/running.MESH");
+	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
 	Mesh::use_binary = prev_use_bin;
 
-	if (!transferSkinningData(player_mesh, player_mesh2))
+	if (!transferSkinningDataByPosition(player_mesh, animation_source_mesh))
 		return;
 
 	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
@@ -904,6 +904,46 @@ void Game::renderHealthBar(Player* player, float x, float y, float width, float 
 		1.0f, mirror);
 }
 
+void Game::renderWeaponSlot(float x, float y, float size, bool occupied)
+{
+	if (occupied)
+		glColor4f(0.12f, 0.34f, 0.46f, 0.95f);
+	else
+		glColor4f(0.04f, 0.06f, 0.09f, 0.78f);
+
+	glBegin(GL_QUADS);
+	glVertex2f(x, y);
+	glVertex2f(x + size, y);
+	glVertex2f(x + size, y + size);
+	glVertex2f(x, y + size);
+	glEnd();
+
+	const float border = std::max(2.0f, size * 0.055f);
+	glColor4f(0.82f, 0.88f, 0.96f, 0.92f);
+
+	glBegin(GL_QUADS);
+	glVertex2f(x, y);
+	glVertex2f(x + size, y);
+	glVertex2f(x + size, y + border);
+	glVertex2f(x, y + border);
+
+	glVertex2f(x, y + size - border);
+	glVertex2f(x + size, y + size - border);
+	glVertex2f(x + size, y + size);
+	glVertex2f(x, y + size);
+
+	glVertex2f(x, y + border);
+	glVertex2f(x + border, y + border);
+	glVertex2f(x + border, y + size - border);
+	glVertex2f(x, y + size - border);
+
+	glVertex2f(x + size - border, y + border);
+	glVertex2f(x + size, y + border);
+	glVertex2f(x + size, y + size - border);
+	glVertex2f(x + size - border, y + size - border);
+	glEnd();
+}
+
 void Game::renderHUD()
 {
 	glViewport(0, 0, window_width, window_height);
@@ -933,6 +973,23 @@ void Game::renderHUD()
 
 	renderHealthBar(player1, margin, margin, bar_w, bar_h, true);               // Espejada: degradado y vaciado hacia el centro
 	renderHealthBar(player2, viewport_w + margin, margin, bar_w, bar_h, false); // Normal: degradado y vaciado hacia el centro
+
+	float slot_size = std::min(bar_h * 1.4f, viewport_w * 0.16f);
+	float slot_gap = std::max(6.0f, margin * 1.5f);
+	float slot_y = margin + bar_h + 8.0f;
+	float player1_slot1_x = margin;
+	float player1_slot2_x = viewport_w - slot_size - slot_gap * 0.5f;
+	float player2_slot1_x = viewport_w + slot_gap * 0.5f;
+	float player2_slot2_x = window_width - margin - slot_size;
+
+	renderWeaponSlot(player1_slot1_x, slot_y, slot_size,
+		player1 && player1->weapon_slots[0] != nullptr);
+	renderWeaponSlot(player1_slot2_x, slot_y, slot_size,
+		player1 && player1->weapon_slots[1] != nullptr);
+	renderWeaponSlot(player2_slot1_x, slot_y, slot_size,
+		player2 && player2->weapon_slots[0] != nullptr);
+	renderWeaponSlot(player2_slot2_x, slot_y, slot_size,
+		player2 && player2->weapon_slots[1] != nullptr);
 
 	glPopMatrix();
 	glMatrixMode(GL_PROJECTION);
