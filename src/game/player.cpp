@@ -1,8 +1,10 @@
 #include "player.h"
+#include "weapon.h"
 #include "collider.h"
 #include "world.h"
 #include "game.h"
 #include <cmath>
+#include <algorithm>
 
 Player::Player(Vector3 start_position, Mesh* mesh)
 {
@@ -24,12 +26,17 @@ Player::Player(Vector3 start_position, Mesh* mesh)
 
     Material material;
     visual = new EntityMesh(mesh, material);
+    visual->animator = &animator;
     visual->is_collidable = false; // Importante: la malla gráfica no debe colisionar
+    visual->cast_shadows = false;
+    visual->receive_blob_shadows = false;
     addChild(visual);
 }
 
 void Player::update(float delta_time)
 {
+    animator.update(delta_time);
+
     if (knockback_stun_timer > 0.0f) {
         knockback_stun_timer -= delta_time;
         if (knockback_stun_timer < 0.0f)
@@ -119,24 +126,41 @@ void Player::update(float delta_time)
 
     if (punch_time > 0.0f) {
         PunchOBB punch_obb = getPunchOBB();
+        Weapon* weapon_to_pickup = nullptr;
 
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity == this)
                 continue;
 
-            // Evitar golpear dos veces al mismo objetivo con el mismo puñetazo
-            if (std::find(punch_hit_entities.begin(), punch_hit_entities.end(), map_entity) != punch_hit_entities.end())
+            if (std::find(punch_hit_entities.begin(),
+                punch_hit_entities.end(),
+                map_entity) != punch_hit_entities.end())
                 continue;
 
-            if (testOBBvsAABB(punch_obb, map_entity->getAABB())) {
-                Player* target_player = dynamic_cast<Player*>(map_entity);
-                if (target_player) {
-                    target_player->takeDamage(PUNCH_DAMAGE);
-                    target_player->applyKnockback(punch_obb.forward);
-                    punch_hit_entities.push_back(map_entity);
-                }
+            if (!testOBBvsAABB(punch_obb, map_entity->getAABB()))
+                continue;
+
+            // si se toca un arma
+            Weapon* weapon = dynamic_cast<Weapon*>(map_entity);
+
+            if (weapon && weapon->state == Weapon::ON_GROUND) {
+                weapon_to_pickup = weapon;
+                break;
+            }
+
+            // si se toca a un jugador
+            Player* target_player = dynamic_cast<Player*>(map_entity);
+
+            if (target_player) {
+                target_player->takeDamage(PUNCH_DAMAGE);
+                target_player->applyKnockback(punch_obb.forward);
+                punch_hit_entities.push_back(map_entity);
             }
         }
+
+        // coger arma
+        if (weapon_to_pickup)
+            pickWeapon(weapon_to_pickup, punch_slot);
 
         punch_time -= delta_time;
 
@@ -145,6 +169,7 @@ void Player::update(float delta_time)
             punch_cooldown = PUNCH_RECOVERY;
         }
     }
+
     else if (punch_cooldown > 0.0f) {
         punch_cooldown -= delta_time;
     }
@@ -188,6 +213,7 @@ void Player::update(float delta_time)
     applyGravity(delta_time);
     if (is_grounded) {
         can_dash = true;
+        can_double_jump = true;
         time_since_grounded = 0.0f;
     }
     else {
@@ -397,6 +423,9 @@ void Player::render(Camera* camera)
     // 1. Render normal de la entidad (dibuja al personaje y sus hijos)
     Entity::render(camera);
 
+    if (World::instance && World::instance->is_shadow_pass)
+        return;
+
     // 2. Dibujar directamente la AABB
     AABB box = getAABB();
 
@@ -482,11 +511,31 @@ void Player::takeDamage(float amount)
     flash_timer = 0.12f; // Destello y vibración al recibir el golpe
 }
 
-void Player::punch()
+void Player::punch(int slot)
 {
+    if (slot < 0 || slot > 1)
+        return;
+
+    if (weapon_slots[slot] != nullptr) {
+        if (weapon_slots[slot]->type == Weapon::DOUBLE_JUMPER) {
+            if (can_double_jump && dash_time <= 0.0f && knockback_stun_timer <= 0.0f) {
+                vertical_velocity = DOUBLE_JUMP_SPEED;
+                is_grounded = false;
+                can_double_jump = false;
+                is_jump_held = false;
+                jump_hold_time = MAX_JUMP_HOLD;
+            }
+        }
+        return;
+    }
+
+    if (weapon_slots[slot] != nullptr)
+        return;
+
     if (punch_time > 0.0f || punch_cooldown > 0.0f)
         return;
 
+    punch_slot = slot;
     punch_time = PUNCH_DURATION;
     punch_hit_entities.clear();
 }
@@ -549,16 +598,14 @@ bool Player::testOBBvsAABB(const PunchOBB& obb, const AABB& aabb)
 
 void Player::applyKnockback(Vector3 direction)
 {
-    // 0.0f cuando tienes 100% de vida -> 1.0f cuando tienes 0% de vida
     float missing_hp_ratio = 1.0f - (current_hp / max_hp);
     if (missing_hp_ratio < 0.0f) missing_hp_ratio = 0.0f;
     if (missing_hp_ratio > 1.0f) missing_hp_ratio = 1.0f;
 
-    // Ajusta estos 4 valores a tu gusto para calibrar el lanzamiento
-    float min_horizontal = 15.0f;
-    float max_horizontal = 50.0f;
-    float min_vertical = 10.0f;
-    float max_vertical = 25.0f;
+    float min_horizontal = 25.0f;
+    float max_horizontal = 100.0f;
+    float min_vertical = 4.0f;
+    float max_vertical = 10.0f;
 
     float horizontal_force = min_horizontal + (max_horizontal - min_horizontal) * missing_hp_ratio;
     float vertical_force = min_vertical + (max_vertical - min_vertical) * missing_hp_ratio;
@@ -577,4 +624,39 @@ void Player::applyKnockback(Vector3 direction)
     jump_hold_time = MAX_JUMP_HOLD;
     dash_time = 0.0f;
     knockback_stun_timer = 0.2f + 0.25f * missing_hp_ratio;
+}
+
+bool Player::pickWeapon(Weapon* weapon, int slot)
+{
+    if (!weapon || slot < 0 || slot > 1)
+        return false;
+
+    if (weapon_slots[slot] != nullptr)
+        return false;
+
+    if (weapon->parent) {
+        weapon->parent->removeChild(weapon);
+    }
+
+    weapon_slots[slot] = weapon;
+    weapon->equip(this, slot);
+    return true;
+}
+
+void Player::dropWeapon(int slot)
+{
+    if (slot < 0 || slot > 1 || !weapon_slots[slot])
+        return;
+
+    Weapon* weapon = weapon_slots[slot];
+    weapon_slots[slot] = nullptr;
+
+    removeChild(weapon);
+
+    Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+    Vector3 drop_pos = model.getTranslation() + Vector3(0.0f, 1.0f, 0.0f) + forward * 0.8f;
+    Vector3 throw_velocity = forward * 10.0f + Vector3(0.0f, 6.0f, 0.0f);
+
+    World::getInstance()->root->addChild(weapon);
+    weapon->setOnGround(drop_pos, throw_velocity);
 }

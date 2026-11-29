@@ -58,6 +58,12 @@ EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
 void EntityMesh::render(Camera* camera) {
     if (!mesh) return;
 
+    bool shadow_pass = (World::instance && World::instance->is_shadow_pass);
+    if (shadow_pass && !cast_shadows) {
+        Entity::render(camera);
+        return;
+    }
+
     float max_distance = 150.0f;
 
     if (!isInstanced) {
@@ -65,7 +71,7 @@ void EntityMesh::render(Camera* camera) {
         Vector3 center = box.center;
         float sphere_radius = box.halfsize.length();
 
-        if (camera->eye.distance(center) - sphere_radius > max_distance)
+        if (!shadow_pass && camera->eye.distance(center) - sphere_radius > max_distance)
             return;
 
         if (camera->testSphereInFrustum(center, sphere_radius) == CLIP_OUTSIDE)
@@ -80,16 +86,48 @@ void EntityMesh::render(Camera* camera) {
     glEnable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
 
-    Shader* shader = receive_lighting ? material.shader : Shader::Get("data/shaders/basic.vs", "data/shaders/texture.fs");
+    Shader* shader = nullptr;
+
+    if (animator && !mesh->bones.empty() && !shadow_pass) {
+        shader = Shader::Get("data/shaders/animated.vs", "data/shaders/light.fs");
+    }
+    else {
+        shader = (receive_lighting && !shadow_pass)
+            ? material.shader
+            : Shader::Get("data/shaders/basic.vs", "data/shaders/texture.fs");
+    }
+    
     if (!shader) return;
 
     shader->enable();
     shader->setUniform("u_viewprojection", camera->viewprojection_matrix);
     shader->setUniform("u_camera_pos", camera->eye);
-    if (World::instance) {
+    if (World::instance && !shadow_pass) {
         shader->setUniform("u_light_dir", World::instance->light_dir);
         shader->setUniform("u_light_color", World::instance->light_color);
         shader->setUniform("u_ambient_light", World::instance->ambient_light);
+
+        if (World::instance->shadow_map) {
+            shader->setTexture("u_shadow_map", World::instance->shadow_map, 1);
+            shader->setUniform("u_light_viewprojection", World::instance->light_viewprojection);
+            shader->setUniform("u_use_shadows", 1);
+        }
+        else {
+            shader->setUniform("u_use_shadows", 0);
+        }
+        shader->setUniform("u_player1_pos", World::instance->player1_pos);
+        shader->setUniform("u_player1_active", (receive_blob_shadows && World::instance->has_player1) ? 1 : 0);
+        if (World::instance->player1_shadow_map) {
+            shader->setTexture("u_player1_depth_map", World::instance->player1_shadow_map, 2);
+            shader->setUniform("u_player1_vp", World::instance->player1_vp);
+        }
+
+        shader->setUniform("u_player2_pos", World::instance->player2_pos);
+        shader->setUniform("u_player2_active", (receive_blob_shadows && World::instance->has_player2) ? 1 : 0);
+        if (World::instance->player2_shadow_map) {
+            shader->setTexture("u_player2_depth_map", World::instance->player2_shadow_map, 3);
+            shader->setUniform("u_player2_vp", World::instance->player2_vp);
+        }
     }
 
     if (material.diffuse) {
@@ -111,7 +149,7 @@ void EntityMesh::render(Camera* camera) {
             Vector3 center = inst_box.center;
             float sphere_radius = inst_box.halfsize.length();
 
-            if (camera->eye.distance(center) - sphere_radius > max_distance)
+            if (!shadow_pass && camera->eye.distance(center) - sphere_radius > max_distance)
                 continue;
 
             if (camera->testSphereInFrustum(center, sphere_radius) == CLIP_OUTSIDE)
@@ -121,12 +159,24 @@ void EntityMesh::render(Camera* camera) {
                 continue;
 
             shader->setUniform("u_model", global_matrix);
-            mesh->render(GL_TRIANGLES);
+
+            if (animator && !shadow_pass) {
+                mesh->renderAnimated(GL_TRIANGLES, &animator->getCurrentSkeleton());
+            }
+            else {
+                mesh->render(GL_TRIANGLES);
+            }
         }
     }
     else {
         shader->setUniform("u_model", getGlobalMatrix());
-        mesh->render(GL_TRIANGLES);
+
+        if (animator && !mesh->bones.empty() && !shadow_pass) {
+            mesh->renderAnimated(GL_TRIANGLES, &animator->getCurrentSkeleton());
+        }
+        else {
+            mesh->render(GL_TRIANGLES);
+        }
     }
 
     //debug
@@ -136,7 +186,7 @@ void EntityMesh::render(Camera* camera) {
     Entity::render(camera);
 
     // Dibujar AABB si la entidad tiene colision
-    if (is_collidable && collider_type == ColliderType::AABB_BOX)
+    if (!shadow_pass && is_collidable && collider_type == ColliderType::AABB_BOX)
     {
         AABB box = getAABB();
 

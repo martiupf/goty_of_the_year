@@ -49,19 +49,52 @@ void Game::initBattle() {
 	camera2->lookAt(Vector3(0.f, 15.f, 25.f), Vector3(0.f, 0.f, 0.f), Vector3(0.f, 1.f, 0.f));
 	camera2->setPerspective(70.f, half_aspect, 0.1f, 10000.f);
 
+	if (!shadow_fbo) {
+		shadow_fbo = new FBO();
+		shadow_fbo->setDepthOnly(4096, 4096);
+	}
+	if (!player1_shadow_fbo) {
+		player1_shadow_fbo = new FBO();
+		player1_shadow_fbo->setDepthOnly(256, 256);
+	}
+	if (!player2_shadow_fbo) {
+		player2_shadow_fbo = new FBO();
+		player2_shadow_fbo->setDepthOnly(256, 256);
+	}
+	if (!light_camera) {
+		light_camera = new Camera();
+	}
+
 	SDL_ShowCursor(!mouse_locked);
 
 	camera_mode = THIRD_PERSON;
 
 	loadMap("data/testing_map.scene");
 	World* world = World::getInstance();
-	Mesh* player_mesh = Mesh::Get("data/cuidado/Untitled.obj"); // se podrian poner dos meshes diferentes
 
-	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
+	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj"); // se podrian poner dos meshes diferentes
+
+	Mesh* player_mesh2 = Mesh::Get("data/mario/running.MESH");
+	std::cout << "Vertices: " << player_mesh2->vertices.size() << std::endl;
+	std::cout << "UVs: " << player_mesh2->uvs.size() << std::endl;
+	std::cout << "Submeshes: " << player_mesh2->submeshes.size() << std::endl;
+	std::cout << "Materials: " << player_mesh2->materials.size() << std::endl;
+	std::cout << "Bones: " << player_mesh2->bones_info.size() << std::endl;
+
+	player1 = new Player(Vector3(-3, 0, 0), player_mesh2);
+	player1->animator.playAnimation("data/mario/running.skanim", true);
 	player2 = new Player(Vector3(3, 0, 0), player_mesh);
 
 	world->root->addChild(player1);
 	world->root->addChild(player2);
+	
+	Mesh* jumper_mesh = Mesh::Get("data/mario/Untitled.obj");
+
+	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
+	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
+
+	world->root->addChild(double_jumper);
+	
 }
 
 void Game::initVictoryScreen() {
@@ -116,6 +149,142 @@ bool Game::loadMap(const char* scene_filepath)
 	std::cout << "[OK] Map successfully loaded: " << scene_filepath << std::endl;
 	return true;
 
+}
+
+void Game::renderShadowMap(void)
+{
+	if (!shadow_fbo || !light_camera) return;
+
+	World* world = World::getInstance();
+	Vector3 dir = world->light_dir;
+	dir.normalize();
+
+	shadow_box_min = Vector3(FLT_MAX, FLT_MAX, FLT_MAX);
+	shadow_box_max = Vector3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	bool has_casters = false;
+
+	std::vector<Entity*> stack = world->root->children;
+	while (!stack.empty()) {
+		Entity* curr = stack.back();
+		stack.pop_back();
+		if (!curr) continue;
+
+		for (Entity* c : curr->children) {
+			stack.push_back(c);
+		}
+
+		EntityMesh* em = dynamic_cast<EntityMesh*>(curr);
+		if (!em || !em->mesh || !em->cast_shadows) continue;
+
+		if (em->isInstanced && !em->models.empty()) {
+			Matrix44 parent_mat = em->parent ? em->parent->getGlobalMatrix() : Matrix44();
+			for (const Matrix44& m : em->models) {
+				Matrix44 global_mat = em->parent ? m * parent_mat : m;
+				BoundingBox b = transformBoundingBox(global_mat, em->mesh->box);
+				Vector3 b_min = b.center - b.halfsize;
+				Vector3 b_max = b.center + b.halfsize;
+				shadow_box_min.x = std::min(shadow_box_min.x, b_min.x);
+				shadow_box_min.y = std::min(shadow_box_min.y, b_min.y);
+				shadow_box_min.z = std::min(shadow_box_min.z, b_min.z);
+				shadow_box_max.x = std::max(shadow_box_max.x, b_max.x);
+				shadow_box_max.y = std::max(shadow_box_max.y, b_max.y);
+				shadow_box_max.z = std::max(shadow_box_max.z, b_max.z);
+				has_casters = true;
+			}
+		}
+		else {
+			BoundingBox b = transformBoundingBox(em->getGlobalMatrix(), em->mesh->box);
+			Vector3 b_min = b.center - b.halfsize;
+			Vector3 b_max = b.center + b.halfsize;
+			shadow_box_min.x = std::min(shadow_box_min.x, b_min.x);
+			shadow_box_min.y = std::min(shadow_box_min.y, b_min.y);
+			shadow_box_min.z = std::min(shadow_box_min.z, b_min.z);
+			shadow_box_max.x = std::max(shadow_box_max.x, b_max.x);
+			shadow_box_max.y = std::max(shadow_box_max.y, b_max.y);
+			shadow_box_max.z = std::max(shadow_box_max.z, b_max.z);
+			has_casters = true;
+		}
+	}
+
+	if (!has_casters) {
+		shadow_box_min = Vector3(-35.0f, -10.0f, -35.0f);
+		shadow_box_max = Vector3(35.0f, 35.0f, 35.0f);
+	}
+
+	Vector3 target = (shadow_box_min + shadow_box_max) * 0.5f;
+	float radius = (shadow_box_max - shadow_box_min).length() * 0.5f;
+	Vector3 eye = target - dir * (radius + 10.0f);
+	Vector3 up = (fabsf(dir.y) > 0.99f) ? Vector3(0.0f, 0.0f, 1.0f) : Vector3(0.0f, 1.0f, 0.0f);
+
+	light_camera->lookAt(eye, target, up);
+
+	// Transformar las 8 esquinas del mapa al espacio vista de la luz
+	Vector3 corners[8] = {
+		Vector3(shadow_box_min.x, shadow_box_min.y, shadow_box_min.z),
+		Vector3(shadow_box_max.x, shadow_box_min.y, shadow_box_min.z),
+		Vector3(shadow_box_min.x, shadow_box_max.y, shadow_box_min.z),
+		Vector3(shadow_box_max.x, shadow_box_max.y, shadow_box_min.z),
+		Vector3(shadow_box_min.x, shadow_box_min.y, shadow_box_max.z),
+		Vector3(shadow_box_max.x, shadow_box_min.y, shadow_box_max.z),
+		Vector3(shadow_box_min.x, shadow_box_max.y, shadow_box_max.z),
+		Vector3(shadow_box_max.x, shadow_box_max.y, shadow_box_max.z)
+	};
+
+	float min_x = FLT_MAX, max_x = -FLT_MAX;
+	float min_y = FLT_MAX, max_y = -FLT_MAX;
+	float min_z = FLT_MAX, max_z = -FLT_MAX;
+
+	for (int i = 0; i < 8; ++i) {
+		Vector3 p = light_camera->view_matrix * corners[i];
+		min_x = std::min(min_x, p.x);
+		max_x = std::max(max_x, p.x);
+		min_y = std::min(min_y, p.y);
+		max_y = std::max(max_y, p.y);
+		min_z = std::min(min_z, p.z);
+		max_z = std::max(max_z, p.z);
+	}
+
+	float near_plane = std::max(0.1f, -max_z - 5.0f);
+	float far_plane = -min_z + 5.0f;
+
+	light_camera->setOrthographic(min_x, max_x, min_y, max_y, near_plane, far_plane);
+
+	world->light_viewprojection = light_camera->viewprojection_matrix;
+	world->shadow_map = shadow_fbo->depth_texture;
+	world->is_shadow_pass = true;
+
+	shadow_fbo->bind();
+	glClear(GL_DEPTH_BUFFER_BIT);
+	world->render(light_camera);
+	shadow_fbo->unbind();
+
+	if (player1 && player1_shadow_fbo) {
+		Vector3 p1 = world->player1_pos;
+		light_camera->lookAt(p1 + Vector3(0.0f, 0.25f, 0.0f), p1 + Vector3(0.0f, -1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f));
+		light_camera->setOrthographic(-1.0f, 1.0f, -1.0f, 1.0f, 0.05f, 15.0f);
+		world->player1_vp = light_camera->viewprojection_matrix;
+		world->player1_shadow_map = player1_shadow_fbo->depth_texture;
+
+		player1_shadow_fbo->bind();
+		glClear(GL_DEPTH_BUFFER_BIT);
+		world->render(light_camera);
+		player1_shadow_fbo->unbind();
+	}
+
+	if (player2 && player2_shadow_fbo) {
+		Vector3 p2 = world->player2_pos;
+		light_camera->lookAt(p2 + Vector3(0.0f, 0.25f, 0.0f), p2 + Vector3(0.0f, -1.0f, 0.0f), Vector3(0.0f, 0.0f, -1.0f));
+		light_camera->setOrthographic(-1.0f, 1.0f, -1.0f, 1.0f, 0.05f, 15.0f);
+		world->player2_vp = light_camera->viewprojection_matrix;
+		world->player2_shadow_map = player2_shadow_fbo->depth_texture;
+
+		player2_shadow_fbo->bind();
+		glClear(GL_DEPTH_BUFFER_BIT);
+		world->render(light_camera);
+		player2_shadow_fbo->unbind();
+	}
+
+	world->is_shadow_pass = false;
 }
 
 void Game::renderScene(Camera* camera)
@@ -188,6 +357,14 @@ void Game::render(void)
 	}
 	else if (game_state == BATTLE)
 	{
+		World* world = World::getInstance();
+		world->has_player1 = (player1 != nullptr);
+		if (player1) world->player1_pos = player1->model.getTranslation();
+		world->has_player2 = (player2 != nullptr);
+		if (player2) world->player2_pos = player2->model.getTranslation();
+
+		renderShadowMap();
+
 		int viewport_width = (window_width - LINE_WIDTH) / 2;
 
 		glViewport(0, 0, viewport_width, window_height);
@@ -422,9 +599,21 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 		SDL_SetRelativeMouseMode((SDL_bool)(mouse_locked));
 		break;
 	case SDL_BUTTON_LEFT:
-		player1->punch(); break;
+		if (Input::isKeyPressed(SDL_SCANCODE_Q)) {
+			player1->dropWeapon(0);
+		}
+		else {
+			player1->punch(0);
+		}
+		break;
 	case SDL_BUTTON_RIGHT:
-		player1->punch(); break;
+		if (Input::isKeyPressed(SDL_SCANCODE_Q)) {
+			player1->dropWeapon(1);
+		}
+		else {
+			player1->punch(1);
+		}
+		break;
 	}
 	
 }
@@ -446,12 +635,12 @@ void Game::onGamepadButtonDown(SDL_JoyButtonEvent event) {
 		}
 	case X_BUTTON:
 		if (camera_mode == THIRD_PERSON) {
-			player2->punch();
+			player2->punch(0);
 			break;
 		}
 	case Y_BUTTON:
 		if (camera_mode == THIRD_PERSON) {
-			player2->punch();
+			player2->punch(1);
 			break;
 		}
 	}
