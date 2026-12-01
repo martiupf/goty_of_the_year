@@ -31,11 +31,17 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     visual->cast_shadows = false;
     visual->receive_blob_shadows = false;
     addChild(visual);
+
+    animator.playAnimation("data/mario/idle.skanim", true);
 }
 
 void Player::update(float delta_time)
 {
+    std::cout << "PLAYER UPDATE 1: antes de animator.update" << std::endl;
+
     animator.update(delta_time);
+
+    std::cout << "PLAYER UPDATE 2: despues de animator.update" << std::endl;
 
     if (knockback_stun_timer > 0.0f) {
         knockback_stun_timer -= delta_time;
@@ -228,6 +234,8 @@ void Player::move(Vector3 direction, float delta_time) {
     float length = sqrt(direction.x * direction.x + direction.z * direction.z);
 
     if (length > 0.0f) {
+        if (is_grounded && punch_time <= 0.0f) updateAnimation(RUNNING);
+
         direction.x /= length;
         direction.z /= length;
 
@@ -237,6 +245,8 @@ void Player::move(Vector3 direction, float delta_time) {
         }
     }
     else {
+        if (is_grounded && punch_time <= 0.0f) updateAnimation(IDLE);
+
         direction.x = 0.0f;
         direction.z = 0.0f;
     }
@@ -279,7 +289,7 @@ void Player::move(Vector3 direction, float delta_time) {
     if (collision_z)
         model.setTranslation(position);
 
-    // 2. Interpolación suave del giro (estilo Fall Guys)
+    //interpolacion del giro
     if (punch_time <= 0.0f) {
         float diff = target_yaw - current_yaw;
         while (diff > 3.14159265f)  diff -= 6.28318530f;
@@ -307,6 +317,7 @@ void Player::jump(float delta_time) {
     }
 
     if (!jump_pressed && (is_grounded || (can_jump_after_dash && post_dash_jump_timer > 0.0f))) {
+
         vertical_velocity = JUMP_SPEED;
         is_grounded = false;
 
@@ -316,6 +327,8 @@ void Player::jump(float delta_time) {
         can_jump_after_dash = false;
         jump_queued = false;
         post_dash_jump_timer = 0.0f;
+
+        updateAnimation(JUMPING);
     }
 }
 
@@ -538,6 +551,8 @@ void Player::punch(int slot)
     punch_slot = slot;
     punch_time = PUNCH_DURATION;
     punch_hit_entities.clear();
+
+    updateAnimation(PUNCHING);
 }
 
 PunchOBB Player::getPunchOBB()

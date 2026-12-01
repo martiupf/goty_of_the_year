@@ -106,11 +106,29 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 	initTitle();
 }
 
+void checkBoneMap(Animation* animation)
+{
+	std::cout << "\nComprobando: " << animation->name << std::endl;
+
+	for (int i = 0; i < animation->num_animated_bones; ++i)
+	{
+		int bone_index = animation->bones_map[i];
+
+		if (bone_index < 0 || bone_index >= animation->skeleton.num_bones)
+		{
+			std::cout << "ERROR: indice incorrecto en bones_map["
+				<< i << "] = " << bone_index << std::endl;
+		}
+	}
+}
+
 void Game::initTitle() {
 	start_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png") );
 }
 
 void Game::initBattle() {
+
+	std::cout << "BATTLE 1: entrando en initBattle" << std::endl;
 
 	float half_aspect = ((window_width - LINE_WIDTH) * 0.5f) / (float)window_height;
 
@@ -121,6 +139,8 @@ void Game::initBattle() {
 	camera2 = new Camera();
 	camera2->lookAt(Vector3(0.f, 15.f, 25.f), Vector3(0.f, 0.f, 0.f), Vector3(0.f, 1.f, 0.f));
 	camera2->setPerspective(70.f, half_aspect, 0.1f, 10000.f);
+
+	std::cout << "BATTLE 2: camaras creadas" << std::endl;
 
 	if (!shadow_fbo) {
 		shadow_fbo = new FBO();
@@ -139,37 +159,58 @@ void Game::initBattle() {
 	}
 
 	SDL_ShowCursor(!mouse_locked);
-
 	camera_mode = THIRD_PERSON;
 
+	std::cout << "BATTLE 3: FBOs y light_camera preparados" << std::endl;
+
 	loadMap("data/testing_map.scene");
+
+	std::cout << "BATTLE 4: mapa cargado" << std::endl;
+
 	World* world = World::getInstance();
 
+	std::cout << "BATTLE 5: antes de cargar OBJ" << std::endl;
+
 	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj"); // se podrian poner dos meshes diferentes
+
+	std::cout << "BATTLE 6: OBJ cargado" << std::endl;
 
 	bool prev_use_bin = Mesh::use_binary;
 	Mesh::use_binary = false;
 	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
 	Mesh::use_binary = prev_use_bin;
 
+	std::cout << "BATTLE 8: MESH cargado" << std::endl;
+
+	std::cout << "BATTLE 9: antes de transferir skinning" << std::endl;
+
 	if (!transferSkinningDataByPosition(player_mesh, animation_source_mesh))
 		return;
 
+	std::cout << "BATTLE 10: skinning transferido" << std::endl;
+
 	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
-	player1->animator.playAnimation("data/mario/running.skanim", true);
+	std::cout << "BATTLE 11: player1 creado" << std::endl;
+
 	player2 = new Player(Vector3(3, 0, 0), player_mesh);
-	player2->visual->animator = nullptr;
+	std::cout << "BATTLE 12: player2 creado" << std::endl;
+
 
 	world->root->addChild(player1);
 	world->root->addChild(player2);
+
+	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
 	
 	Mesh* jumper_mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
+
+	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
 
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
 	world->root->addChild(double_jumper);
-	
+
+	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }
 
 void Game::initVictoryScreen() {
@@ -998,4 +1039,31 @@ void Game::renderHUD()
 
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
+}
+
+void Player::updateAnimation(AnimationState new_state)
+{
+	if (current_animation == new_state)
+		return;
+
+	current_animation = new_state;
+
+	switch (new_state)
+	{
+	case IDLE:
+		animator.playAnimation("data/mario/idle.skanim", true);
+		break;
+
+	case RUNNING:
+		animator.playAnimation("data/mario/running.skanim", true);
+		break;
+
+	case JUMPING:
+		animator.playAnimation("data/mario/jump.skanim", true, 0.15f);
+		break;
+
+	case PUNCHING:
+		animator.playAnimation("data/mario/punch.skanim", true, 0.15f, UPPER_BODY);
+		break;
+	}
 }

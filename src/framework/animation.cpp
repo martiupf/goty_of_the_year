@@ -178,6 +178,7 @@ void Skeleton::assignLayer(Bone* bone, uint8 layer)
 	}
 }
 
+
 Animation::Animation()
 {
 	duration = 0.0f;
@@ -394,6 +395,7 @@ bool Animation::loadSKANIM(const char* filename)
 	char* pos = data;
 	char word[255];
 	memset(&skeleton.bones, 0, sizeof(skeleton.bones)); //clear
+
 
 	//duration in seconds, samples per second, num. samples, number of bones in the skeleton, number of animated bones
 	std::vector<float> header;

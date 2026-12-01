@@ -5,6 +5,13 @@
 #include "weapon.h"
 #include "framework/animation.h"
 
+enum AnimationState {
+	IDLE,
+	RUNNING,
+	JUMPING,
+	PUNCHING
+};
+
 struct PunchOBB {
 	Vector3 center;
 	Vector3 half_extents;
@@ -22,6 +29,7 @@ public:
 
 	Mesh* mesh;
 	Animator animator;
+	AnimationState current_animation;
 
 	float max_hp = 100.0f;
 	float current_hp = 100.0f;
@@ -98,4 +106,6 @@ public:
 	bool pickWeapon(Weapon* weapon, int slot);
 	void dropWeapon(int slot);
 	void attack();
+
+	void updateAnimation(AnimationState new_state);
 };
