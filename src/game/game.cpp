@@ -204,7 +204,14 @@ void Game::initBattle() {
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
+	Mesh::Get("data/extra_models/fireball.obj");
+	Texture::Get("data/extra_models/Shading_emissive.png");
+
+	Weapon* wand = new Weapon(Weapon::FIREBALL_WAND);
+	wand->setOnGround(Vector3(5.0f, 1.0f, 0.0f));
+
 	world->root->addChild(double_jumper);
+	world->root->addChild(wand);
 
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }

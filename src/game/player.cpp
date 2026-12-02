@@ -1,6 +1,7 @@
 #include "player.h"
 #include "weapon.h"
 #include "collider.h"
+#include "fireball.h"
 #include "world.h"
 #include "game.h"
 #include <cmath>
@@ -534,6 +535,13 @@ void Player::punch(int slot)
                 is_jump_held = false;
                 jump_hold_time = MAX_JUMP_HOLD;
             }
+        }
+        else if (weapon_slots[slot]->type == Weapon::FIREBALL_WAND) {
+            Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+            Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
+
+            Fireball* fireball = new Fireball(spawn_pos, forward, this);
+            World::getInstance()->root->addChild(fireball);
         }
         return;
     }

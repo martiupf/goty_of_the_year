@@ -14,7 +14,9 @@ Weapon::Weapon(WeaponType type)
         hud_icon = Texture::Get("data/textures/gravity_coil.png");
         mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
         break;
-        // resto de armas...
+    case FIREBALL_WAND:
+        hud_icon = Texture::Get("data/weapons/wand.png");
+        mesh = Mesh::Get("data/weapons/wand.obj");
     }
 
     if (mesh) {
