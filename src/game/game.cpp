@@ -208,7 +208,7 @@ void Game::initBattle() {
 
 	Mesh* katana_mesh = Mesh::Get("data/katana/textures/katana.obj");
 	Weapon* katana = new Weapon(Weapon::SWORD, katana_mesh);
-	katana->setOnGround(Vector3(3.0f, 3.0f, 0.0f));
+	katana->setOnGround(Vector3(3.0f, 3.0f, 3.0f));
 
 	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
 
