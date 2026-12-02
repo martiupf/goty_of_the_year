@@ -1086,11 +1086,15 @@ void Player::updateAnimation(AnimationState new_state)
 		break;
 
 	case JUMPING:
-		animator.playAnimation("data/mario/jump.skanim", true, 0.15f);
+		animator.playAnimation("data/mario/jump.skanim", false, 0.15f);
 		break;
 
 	case PUNCHING:
-		animator.playAnimation("data/mario/punch.skanim", true, 0.15f, UPPER_BODY);
+		animator.playAnimation("data/mario/punch.skanim", false, 0.30f, UPPER_BODY);
+		break;
+
+	case SWORD:
+		animator.playAnimation("data/mario/sword.skanim", false, 0.15f, UPPER_BODY);
 		break;
 	}
 }

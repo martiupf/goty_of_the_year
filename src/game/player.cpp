@@ -177,6 +177,53 @@ void Player::update(float delta_time)
         punch_cooldown -= delta_time;
     }
 
+    if (sword_animation_time > 0.0f)
+    {
+        sword_animation_time -= delta_time;
+
+        if (sword_animation_time < 0.0f)
+            sword_animation_time = 0.0f;
+    }
+
+    if (sword_time > 0.0f)
+    {
+        PunchOBB sword_obb = getSwordOBB();
+
+        for (Entity* map_entity : World::getInstance()->root->children)
+        {
+            if (map_entity == this)
+                continue;
+
+            if (std::find(sword_hit_entities.begin(), sword_hit_entities.end(), map_entity) != sword_hit_entities.end())
+                continue;
+
+            Player* target_player = dynamic_cast<Player*>(map_entity);
+
+            if (!target_player)
+                continue;
+
+            if (!testOBBvsAABB(sword_obb, target_player->getAABB()))
+                continue;
+
+            target_player->takeDamage(SWORD_DAMAGE);
+            target_player->applyKnockback(sword_obb.forward);
+
+            sword_hit_entities.push_back(map_entity);
+        }
+
+        sword_time -= delta_time;
+
+        if (sword_time <= 0.0f)
+        {
+            sword_time = 0.0f;
+            sword_cooldown = SWORD_RECOVERY;
+        }
+    }
+    else if (sword_cooldown > 0.0f)
+    {
+        sword_cooldown -= delta_time;
+    }
+
     // Aplicar desplazamiento horizontal por knockback
     if (knockback_vel.length() > 0.05f) {
         Vector3 kb_move = knockback_vel * delta_time;
@@ -231,7 +278,7 @@ void Player::move(Vector3 direction, float delta_time) {
     float length = sqrt(direction.x * direction.x + direction.z * direction.z);
 
     if (length > 0.0f) {
-        if (is_grounded && punch_time <= 0.0f) updateAnimation(RUNNING);
+        if (is_grounded&& punch_time <= 0.0f && sword_animation_time <= 0.0f) updateAnimation(RUNNING);
 
         direction.x /= length;
         direction.z /= length;
@@ -242,7 +289,7 @@ void Player::move(Vector3 direction, float delta_time) {
         }
     }
     else {
-        if (is_grounded && punch_time <= 0.0f) updateAnimation(IDLE);
+        if (is_grounded && punch_time <= 0.0f && sword_animation_time <= 0.0f) updateAnimation(IDLE);
 
         direction.x = 0.0f;
         direction.z = 0.0f;
@@ -287,7 +334,7 @@ void Player::move(Vector3 direction, float delta_time) {
         model.setTranslation(position);
 
     //interpolacion del giro
-    if (punch_time <= 0.0f) {
+    if (punch_time <= 0.0f && sword_animation_time <= 0.0f) {
         float diff = target_yaw - current_yaw;
         while (diff > 3.14159265f)  diff -= 6.28318530f;
         while (diff < -3.14159265f) diff += 6.28318530f;
@@ -496,6 +543,35 @@ void Player::render(Camera* camera)
         glEnd();
     }
 
+    if (sword_time > 0.0f) {
+        PunchOBB obb = getSwordOBB();
+
+        Vector3 rx = obb.right * obb.half_extents.x;
+        Vector3 ry = Vector3(0.0f, obb.half_extents.y, 0.0f);
+        Vector3 rz = obb.forward * obb.half_extents.z;
+
+        Vector3 p_corners[8] = {
+            obb.center - rx - ry - rz,
+            obb.center + rx - ry - rz,
+            obb.center + rx - ry + rz,
+            obb.center - rx - ry + rz,
+            obb.center - rx + ry - rz,
+            obb.center + rx + ry - rz,
+            obb.center + rx + ry + rz,
+            obb.center - rx + ry + rz
+        };
+
+        // Azul para distinguirla de la hitbox del puño
+        glColor3f(1.0f, 0.85f, 0.0f);
+
+        glBegin(GL_LINES);
+        for (int i = 0; i < 12; ++i) {
+            glVertex3fv(&p_corners[indices[i][0]].x);
+            glVertex3fv(&p_corners[indices[i][1]].x);
+        }
+        glEnd();
+    }
+
     glColor3f(1.0f, 1.0f, 1.0f);
 }
 
@@ -527,8 +603,10 @@ void Player::punch(int slot)
         return;
 
     if (weapon_slots[slot] != nullptr) {
+
         if (weapon_slots[slot]->type == Weapon::DOUBLE_JUMPER) {
             if (can_double_jump && dash_time <= 0.0f && knockback_stun_timer <= 0.0f) {
+                updateAnimation(JUMPING);
                 vertical_velocity = DOUBLE_JUMP_SPEED;
                 is_grounded = false;
                 can_double_jump = false;
@@ -536,12 +614,17 @@ void Player::punch(int slot)
                 jump_hold_time = MAX_JUMP_HOLD;
             }
         }
+
         else if (weapon_slots[slot]->type == Weapon::FIREBALL_WAND) {
             Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
             Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
 
             Fireball* fireball = new Fireball(spawn_pos, forward, this);
             World::getInstance()->root->addChild(fireball);
+        }
+
+        else if (weapon_slots[slot]->type == Weapon::SWORD) {
+            swordAttack(slot);
         }
         return;
     }
@@ -571,6 +654,21 @@ PunchOBB Player::getPunchOBB()
     Vector3 pos = model.getTranslation();
     // Centrada delante del personaje a la altura del torso (sin desfase en Z global)
     obb.center = pos + obb.forward * 1.1f + Vector3(0.0f, 1.1f, 0.0f);
+
+    return obb;
+}
+
+PunchOBB Player::getSwordOBB()
+{
+    PunchOBB obb;
+
+    obb.forward = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+    obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
+
+    obb.half_extents = Vector3(0.4f, 0.5f, 1.7f);
+
+    Vector3 pos = model.getTranslation();
+    obb.center = pos + obb.forward * 1.6f + Vector3(0.0f, 1.1f, 0.0f);
 
     return obb;
 }
@@ -678,4 +776,22 @@ void Player::dropWeapon(int slot)
 
     World::getInstance()->root->addChild(weapon);
     weapon->setOnGround(drop_pos, throw_velocity);
+}
+
+void Player::swordAttack(int slot)
+{
+    if (slot < 0 || slot > 1)
+        return;
+
+    if (weapon_slots[slot] == nullptr || weapon_slots[slot]->type != Weapon::SWORD)
+        return;
+
+    if (sword_time > 0.0f || sword_cooldown > 0.0f)
+        return;
+
+    sword_time = SWORD_DURATION;
+    sword_animation_time = SWORD_ANIMATION_DURATION;
+    sword_hit_entities.clear();
+
+    updateAnimation(SWORD);
 }

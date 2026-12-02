@@ -9,7 +9,8 @@ enum AnimationState {
 	IDLE,
 	RUNNING,
 	JUMPING,
-	PUNCHING
+	PUNCHING,
+	SWORD
 };
 
 struct PunchOBB {
@@ -44,12 +45,21 @@ public:
 	const float PUNCH_DAMAGE = 10.0f;
 	static constexpr float DEADZONE_Y = -20.0f;
 
+	float sword_time = 0.0f;
+	float sword_cooldown = 0.0f;
+	float sword_animation_time = 0.0f;
+	const float SWORD_ANIMATION_DURATION = 0.8f;
+	const float SWORD_DURATION = 0.35f;
+	const float SWORD_RECOVERY = 0.45f;
+	const float SWORD_DAMAGE = 20.0f;
+
 	const float MAX_JUMP_HOLD = 0.22f;
 	const float JUMP_SPEED = 13.0f;
 	const float DOUBLE_JUMP_SPEED = 18.0f;
 	const float JUMP_RELEASE_SPEED = 4.0f;
 	const float MAX_FALL_SPEED = -24.0f;
 
+	
 	void takeDamage(float amount);
 
 	float current_yaw = 0.0f;
@@ -73,6 +83,7 @@ public:
 	void punch(int slot = 0);
 	void applyKnockback(Vector3 direction);
 	std::vector<Entity*> punch_hit_entities;
+	std::vector<Entity*> sword_hit_entities;
 
 	float dash_time = 0.0f;
 	bool can_jump_after_dash = false;
@@ -99,6 +110,9 @@ public:
 
 	PunchOBB getPunchOBB();
 	bool testOBBvsAABB(const PunchOBB& obb, const AABB& aabb);
+
+	PunchOBB getSwordOBB();
+	void swordAttack(int slot);
 
 	Weapon* weapon_slots[2] = { nullptr, nullptr };
 	int punch_slot = 0;
