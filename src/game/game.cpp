@@ -950,9 +950,9 @@ void Game::renderHealthBar(Player* player, float x, float y, float width, float 
 		1.0f, mirror);
 }
 
-void Game::renderWeaponSlot(float x, float y, float size, bool occupied)
+void Game::renderWeaponSlot(float x, float y, float size, Weapon* weapon)
 {
-	if (occupied)
+	if (weapon)
 		glColor4f(0.12f, 0.34f, 0.46f, 0.95f);
 	else
 		glColor4f(0.04f, 0.06f, 0.09f, 0.78f);
@@ -965,6 +965,24 @@ void Game::renderWeaponSlot(float x, float y, float size, bool occupied)
 	glEnd();
 
 	const float border = std::max(2.0f, size * 0.055f);
+
+	if (weapon && weapon->hud_icon)
+	{
+		float pad = border + 2.0f;
+		glEnable(GL_TEXTURE_2D);
+		glBindTexture(GL_TEXTURE_2D, weapon->hud_icon->texture_id);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+		glBegin(GL_QUADS);
+		glTexCoord2f(0.0f, 0.0f); glVertex2f(x + pad, y + pad);
+		glTexCoord2f(1.0f, 0.0f); glVertex2f(x + size - pad, y + pad);
+		glTexCoord2f(1.0f, 1.0f); glVertex2f(x + size - pad, y + size - pad);
+		glTexCoord2f(0.0f, 1.0f); glVertex2f(x + pad, y + size - pad);
+		glEnd();
+
+		glDisable(GL_TEXTURE_2D);
+	}
+
 	glColor4f(0.82f, 0.88f, 0.96f, 0.92f);
 
 	glBegin(GL_QUADS);
@@ -1020,7 +1038,7 @@ void Game::renderHUD()
 	renderHealthBar(player1, margin, margin, bar_w, bar_h, true);               // Espejada: degradado y vaciado hacia el centro
 	renderHealthBar(player2, viewport_w + margin, margin, bar_w, bar_h, false); // Normal: degradado y vaciado hacia el centro
 
-	float slot_size = std::min(bar_h * 1.4f, viewport_w * 0.16f);
+	float slot_size = std::min(bar_h * 1.4f, viewport_w * 0.16f) * 2.0f;
 	float slot_gap = std::max(6.0f, margin * 1.5f);
 	float slot_y = margin + bar_h + 8.0f;
 	float player1_slot1_x = margin;
@@ -1029,13 +1047,13 @@ void Game::renderHUD()
 	float player2_slot2_x = window_width - margin - slot_size;
 
 	renderWeaponSlot(player1_slot1_x, slot_y, slot_size,
-		player1 && player1->weapon_slots[0] != nullptr);
+		player1 ? player1->weapon_slots[0] : nullptr);
 	renderWeaponSlot(player1_slot2_x, slot_y, slot_size,
-		player1 && player1->weapon_slots[1] != nullptr);
+		player1 ? player1->weapon_slots[1] : nullptr);
 	renderWeaponSlot(player2_slot1_x, slot_y, slot_size,
-		player2 && player2->weapon_slots[0] != nullptr);
+		player2 ? player2->weapon_slots[0] : nullptr);
 	renderWeaponSlot(player2_slot2_x, slot_y, slot_size,
-		player2 && player2->weapon_slots[1] != nullptr);
+		player2 ? player2->weapon_slots[1] : nullptr);
 
 	glPopMatrix();
 	glMatrixMode(GL_PROJECTION);

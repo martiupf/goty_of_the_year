@@ -17,6 +17,8 @@ public:
         EQUIPPED
     };
 
+    Texture* hud_icon = nullptr;
+
     WeaponType type;
     WeaponState state = ON_GROUND;
     EntityMesh* visual = nullptr;
