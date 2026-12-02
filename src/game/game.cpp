@@ -195,16 +195,13 @@ void Game::initBattle() {
 	player2 = new Player(Vector3(3, 0, 0), player_mesh);
 	std::cout << "BATTLE 12: player2 creado" << std::endl;
 
-
 	world->root->addChild(player1);
 	world->root->addChild(player2);
 
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
 
-
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
-
 
 	Weapon* katana = new Weapon(Weapon::SWORD);
 	katana->setOnGround(Vector3(3.0f, 3.0f, 3.0f));

@@ -16,13 +16,10 @@ Weapon::Weapon(WeaponType type)
             break;
             // resto de armas...
         case SWORD:
-            hud_icon = Texture::Get("data/textures/");
+            hud_icon = Texture::Get("data/textures/katana.png");
             mesh = Mesh::Get("data/katana/textures/katana.obj");
             break;
         }
-
-   
-
 
     if (mesh) {
         local_aabb.min = mesh->box.center - mesh->box.halfsize;
@@ -33,6 +30,18 @@ Weapon::Weapon(WeaponType type)
 
     visual = new EntityMesh(mesh, material);
     visual->is_collidable = false;
+
+    float weapon_scale = 1.0f;
+
+    if (type == SWORD)
+        weapon_scale = 3.0f;
+
+    visual->model.scale(weapon_scale);
+
+    if (mesh) {
+        local_aabb.min = local_aabb.min * weapon_scale;
+        local_aabb.max = local_aabb.max * weapon_scale;
+    }
 
     addChild(visual);
 }
