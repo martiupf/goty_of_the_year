@@ -3,20 +3,23 @@
 #include "player.h"
 #include "collider.h"
 
-Weapon::Weapon(WeaponType type, Mesh* mesh)
+Weapon::Weapon(WeaponType type)
     : type(type)
 {
+    Mesh* mesh = nullptr;
 
-    if (mesh) {
-        local_aabb.min = mesh->box.center - mesh->box.halfsize;
-        local_aabb.max = mesh->box.center + mesh->box.halfsize;
-    }
     switch (type)
     {
     case DOUBLE_JUMPER:
         hud_icon = Texture::Get("data/textures/gravity_coil.png");
+        mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
         break;
         // resto de armas...
+    }
+
+    if (mesh) {
+        local_aabb.min = mesh->box.center - mesh->box.halfsize;
+        local_aabb.max = mesh->box.center + mesh->box.halfsize;
     }
 
     Material material;

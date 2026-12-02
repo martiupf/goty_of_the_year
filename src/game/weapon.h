@@ -23,7 +23,7 @@ public:
     EntityMesh* visual = nullptr;
     Vector3 velocity = Vector3(0.0f, 0.0f, 0.0f);
 
-    Weapon(WeaponType type, Mesh* mesh);
+    Weapon(WeaponType type);
 
 
     void setOnGround(Vector3 position, Vector3 initial_velocity = Vector3(0.0f, 0.0f, 0.0f));

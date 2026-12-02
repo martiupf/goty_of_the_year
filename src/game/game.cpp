@@ -200,12 +200,8 @@ void Game::initBattle() {
 	world->root->addChild(player2);
 
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
-	
-	Mesh* jumper_mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
 
-	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
-
-	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
+	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
 	world->root->addChild(double_jumper);
