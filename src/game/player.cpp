@@ -37,11 +37,7 @@ Player::Player(Vector3 start_position, Mesh* mesh)
 
 void Player::update(float delta_time)
 {
-    std::cout << "PLAYER UPDATE 1: antes de animator.update" << std::endl;
-
     animator.update(delta_time);
-
-    std::cout << "PLAYER UPDATE 2: despues de animator.update" << std::endl;
 
     if (knockback_stun_timer > 0.0f) {
         knockback_stun_timer -= delta_time;

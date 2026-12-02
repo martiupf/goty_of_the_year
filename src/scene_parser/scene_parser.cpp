@@ -125,11 +125,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
 
             new_entity->local_aabb.min = Vector3(b_min.x * scale.x, b_min.y * scale.y, b_min.z * scale.z);
             new_entity->local_aabb.max = Vector3(b_max.x * scale.x, b_max.y * scale.y, b_max.z * scale.z);
-
-            std::cout << "[COLLIDER] "
-                << data.first
-                << " -> AABB"
-                << std::endl;
         }
         else
         {
@@ -137,15 +132,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
             new_entity->collider_type =
                 ColliderType::NO_COLLISION;
         }
-
-        // Mostrar el resultado DESPUÉS de asignarlo.
-        std::cout << "[SCENE ENTITY] "
-            << "[" << new_entity->name << "]"
-            << " | Collidable: "
-            << new_entity->is_collidable
-            << " | Collider type: "
-            << (int)new_entity->collider_type
-            << std::endl;
 
         // Configurar instancing.
         if (render_data.models.size() > 1)

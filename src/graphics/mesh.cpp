@@ -479,30 +479,19 @@ void Mesh::renderFixedPipeline(int primitive)
 
 void Mesh::renderAnimated(unsigned int primitive, Skeleton* skeleton)
 {
-	std::cout << "ANIMATED 1: entrando" << std::endl;
-
 	Shader* shader = Shader::current;
 	std::vector<Matrix44> bone_matrices;
 	assert(bones.size());
-
-	std::cout << "ANIMATED 2: bones = " << bones.size() << std::endl;
 
 	int bones_loc = shader->getUniformLocation("u_bones");
 	if (bones_loc != -1)
 	{
 		skeleton->computeFinalBoneMatrices(bone_matrices, this);
 
-		std::cout << "ANIMATED 3: matrices = "
-			<< bone_matrices.size() << std::endl;
-
 		shader->setUniform("u_bones", bone_matrices);
 	}
 
-	std::cout << "ANIMATED 4: antes de render" << std::endl;
-
 	render(primitive);
-
-	std::cout << "ANIMATED 5: terminado" << std::endl;
 }
 
 void Mesh::uploadToVRAM()
@@ -1385,7 +1374,6 @@ bool Mesh::loadOBJ(const char* filename)
 
 bool Mesh::loadMESH(const char* filename)
 {
-	std::cout << "\n>>> ESTOY EJECUTANDO EL NUEVO loadMESH <<<\n";
 	struct stat stbuffer;
 
 	FILE* f = fopen(filename, "rb");
@@ -1455,15 +1443,7 @@ bool Mesh::loadMESH(const char* filename)
 		else
 			pos = fetchEndLine(pos);
 	}
-	std::cout << "\n>>> FINAL DE loadMESH <<<"
-		<< "\nVertices: " << vertices.size()
-		<< "\nNormals: " << normals.size()
-		<< "\nUVs: " << uvs.size()
-		<< "\nColors: " << colors.size()
-		<< "\nBones: " << bones.size()
-		<< "\nWeights: " << weights.size()
-		<< "\nIndices: " << indices.size()
-		<< std::endl;
+
 	delete[] data;
 
 	updateBoundingBox();

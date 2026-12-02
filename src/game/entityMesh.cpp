@@ -57,8 +57,6 @@ EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
 //Render the mesh in the world
 void EntityMesh::render(Camera* camera) {
 
-    std::cout << "RENDER 1: entrando en EntityMesh" << std::endl;
-
     if (!mesh) return;
 
     bool shadow_pass = (World::instance && World::instance->is_shadow_pass);
@@ -101,7 +99,6 @@ void EntityMesh::render(Camera* camera) {
             : Shader::Get("data/shaders/basic.vs", "data/shaders/texture.fs");
     }
 
-    std::cout << "RENDER 2: shader seleccionado" << std::endl;
     if (!shader) return;
 
     shader->enable();
@@ -178,19 +175,12 @@ void EntityMesh::render(Camera* camera) {
 
         if (animator && !mesh->bones.empty() && !shadow_pass) {
 
-            std::cout << "RENDER 3: antes de renderAnimated" << std::endl;
-
             Skeleton& sk = animator->getCurrentSkeleton();
-
-/*           std::cout << "RENDER 4: skeleton obtenido. Bones: "
-                << sk.num_bones << std::endl;*/ 
 
             mesh->renderAnimated(GL_TRIANGLES, &sk);
 
-            std::cout << "RENDER 5: despues de renderAnimated" << std::endl;
         }
         else {
-            std::cout << "RENDER NORMAL" << std::endl;
             mesh->render(GL_TRIANGLES);
         }
     }
