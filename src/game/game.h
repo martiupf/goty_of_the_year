@@ -130,6 +130,6 @@ public:
 
 private:
 	static bool transferSkinningDataByPosition(Mesh* target, const Mesh* source);
-	static void renderWeaponSlot(float x, float y, float size, bool occupied);
+	void renderWeaponSlot(float x, float y, float size, Weapon* weapon);
 
 };

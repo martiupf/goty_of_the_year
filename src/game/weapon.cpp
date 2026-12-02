@@ -11,6 +11,14 @@ Weapon::Weapon(WeaponType type, Mesh* mesh)
         local_aabb.min = mesh->box.center - mesh->box.halfsize;
         local_aabb.max = mesh->box.center + mesh->box.halfsize;
     }
+    switch (type)
+    {
+    case DOUBLE_JUMPER:
+        hud_icon = Texture::Get("data/textures/gravity_coil.png");
+        break;
+        // resto de armas...
+    }
+
     Material material;
 
     visual = new EntityMesh(mesh, material);
