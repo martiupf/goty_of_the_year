@@ -202,13 +202,18 @@ void Game::initBattle() {
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
 	
 	Mesh* jumper_mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
-
-	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
-
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
+
+	Mesh* katana_mesh = Mesh::Get("data/katana/textures/katana.obj");
+	Weapon* katana = new Weapon(Weapon::SWORD, katana_mesh);
+	katana->setOnGround(Vector3(3.0f, 3.0f, 0.0f));
+
+	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
+
 	world->root->addChild(double_jumper);
+	world->root->addChild(katana);
 
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }

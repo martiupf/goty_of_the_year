@@ -8,7 +8,8 @@ class Weapon : public Entity {
 public:
 
     enum WeaponType {
-        DOUBLE_JUMPER
+        DOUBLE_JUMPER,
+        SWORD
     };
 
     enum WeaponState {
