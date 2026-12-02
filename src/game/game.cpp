@@ -203,13 +203,21 @@ void Game::initBattle() {
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER);
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
+
+	Mesh::Get("data/extra_models/fireball.obj");
+	Texture::Get("data/extra_models/Shading_emissive.png");
+
 	Weapon* katana = new Weapon(Weapon::SWORD);
 	katana->setOnGround(Vector3(3.0f, 3.0f, 3.0f));
 
-	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
+	Weapon* wand = new Weapon(Weapon::FIREBALL_WAND);
+	wand->setOnGround(Vector3(5.0f, 1.0f, 0.0f));
 
 	world->root->addChild(double_jumper);
+	world->root->addChild(wand);
 	world->root->addChild(katana);
+
+	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
 
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }

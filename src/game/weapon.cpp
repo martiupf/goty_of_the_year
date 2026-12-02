@@ -10,16 +10,21 @@ Weapon::Weapon(WeaponType type)
 
     switch (type)
     {
-        case DOUBLE_JUMPER:
-            hud_icon = Texture::Get("data/textures/gravity_coil.png");
-            mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
-            break;
-            // resto de armas...
-        case SWORD:
-            hud_icon = Texture::Get("data/textures/katana.png");
-            mesh = Mesh::Get("data/katana/textures/katana.obj");
-            break;
-        }
+    case DOUBLE_JUMPER:
+        hud_icon = Texture::Get("data/textures/gravity_coil.png");
+        mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
+        break;
+
+    case FIREBALL_WAND:
+        hud_icon = Texture::Get("data/weapons/wand.png");
+        mesh = Mesh::Get("data/weapons/wand.obj");
+        break;
+
+    case SWORD:
+        hud_icon = Texture::Get("data/textures/katana.png");
+        mesh = Mesh::Get("data/katana/textures/katana.obj");
+        break;
+    }
 
     if (mesh) {
         local_aabb.min = mesh->box.center - mesh->box.halfsize;

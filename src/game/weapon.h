@@ -9,7 +9,8 @@ public:
 
     enum WeaponType {
         DOUBLE_JUMPER,
-        SWORD
+        SWORD,
+        FIREBALL_WAND
     };
 
     enum WeaponState {
