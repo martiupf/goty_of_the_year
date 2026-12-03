@@ -20,6 +20,12 @@ struct PunchOBB {
 	Vector3 forward;
 };
 
+struct Capsule {
+	Vector3 bottom;
+	Vector3 top;
+	float radius;
+};
+
 class Player : public Entity
 {
 public:
@@ -110,6 +116,9 @@ public:
 	//Returns AABB translated to the world
 	bool checkCollision(Entity* map_entity);
 
+
+	Capsule getCapsule();
+	bool testCapsulevsAABB(const Capsule& cap, const AABB& aabb);
 	PunchOBB getPunchOBB();
 	bool testOBBvsAABB(const PunchOBB& obb, const AABB& aabb);
 

@@ -22,8 +22,6 @@ Player::Player(Vector3 start_position, Mesh* mesh)
 
     is_collidable = true;
     collider_type = ColliderType::AABB_BOX;
-    local_aabb.min = Vector3(-0.5f, 0.0f, -0.5f);
-    local_aabb.max = Vector3(0.5f, 2.25f, 0.5f);
 
     Material material;
     visual = new EntityMesh(mesh, material);
@@ -483,45 +481,64 @@ void Player::applyGravity(float delta_time)
 //This is only to see the hitbox visually for debugging
 void Player::render(Camera* camera)
 {
-    // 1. Render normal de la entidad (dibuja al personaje y sus hijos)
     Entity::render(camera);
+    // Dibujar la cápsula de colisión en cyan
+    Capsule cap = getCapsule();
+    const int segs = 16;
 
-    if (World::instance && World::instance->is_shadow_pass)
-        return;
-
-    // 2. Dibujar directamente la AABB
-    AABB box = getAABB();
-
-    Vector3 corners[8] = {
-        Vector3(box.min.x, box.min.y, box.min.z),
-        Vector3(box.max.x, box.min.y, box.min.z),
-        Vector3(box.max.x, box.min.y, box.max.z),
-        Vector3(box.min.x, box.min.y, box.max.z),
-        Vector3(box.min.x, box.max.y, box.min.z),
-        Vector3(box.max.x, box.max.y, box.min.z),
-        Vector3(box.max.x, box.max.y, box.max.z),
-        Vector3(box.min.x, box.max.y, box.max.z)
-    };
-
-    int indices[12][2] = {
-        {0,1}, {1,2}, {2,3}, {3,0}, // Base inferior
-        {4,5}, {5,6}, {6,7}, {7,4}, // Base superior
-        {0,4}, {1,5}, {2,6}, {3,7}  // Bordes verticales
-    };
-
-    // Render de líneas directas en OpenGL
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
-    glColor3f(1.0f, 0.0f, 0.0f); // Rojo
-
+    glColor3f(0.0f, 1.0f, 1.0f); // Cyan
     glBegin(GL_LINES);
-    for (int i = 0; i < 12; ++i) {
-        glVertex3fv(&corners[indices[i][0]].x);
-        glVertex3fv(&corners[indices[i][1]].x);
-    }
-    glEnd();
 
+    // Anillos horizontales en bottom.y y top.y + 4 líneas verticales
+    for (int i = 0; i < segs; ++i) {
+        float a0 = (2.0f * PI * i) / segs;
+        float a1 = (2.0f * PI * (i + 1)) / segs;
+        float x0 = cosf(a0) * cap.radius, z0 = sinf(a0) * cap.radius;
+        float x1 = cosf(a1) * cap.radius, z1 = sinf(a1) * cap.radius;
+
+        // Anillo inferior
+        glVertex3f(cap.bottom.x + x0, cap.bottom.y, cap.bottom.z + z0);
+        glVertex3f(cap.bottom.x + x1, cap.bottom.y, cap.bottom.z + z1);
+
+        // Anillo superior
+        glVertex3f(cap.top.x + x0, cap.top.y, cap.top.z + z0);
+        glVertex3f(cap.top.x + x1, cap.top.y, cap.top.z + z1);
+
+        // 4 pilares verticales cada 90 grados
+        if (i % (segs / 4) == 0) {
+            glVertex3f(cap.bottom.x + x0, cap.bottom.y, cap.bottom.z + z0);
+            glVertex3f(cap.top.x + x0, cap.top.y, cap.top.z + z0);
+        }
+    }
+
+    // Arcos de las semiesferas (planos XY y ZY)
+    for (int i = 0; i < segs / 2; ++i) {
+        float a0 = (PI * i) / (segs / 2);
+        float a1 = (PI * (i + 1)) / (segs / 2);
+
+        // Semiesfera superior (XY y ZY)
+        glVertex3f(cap.top.x + cosf(a0) * cap.radius, cap.top.y + sinf(a0) * cap.radius, cap.top.z);
+        glVertex3f(cap.top.x + cosf(a1) * cap.radius, cap.top.y + sinf(a1) * cap.radius, cap.top.z);
+        glVertex3f(cap.top.x, cap.top.y + sinf(a0) * cap.radius, cap.top.z + cosf(a0) * cap.radius);
+        glVertex3f(cap.top.x, cap.top.y + sinf(a1) * cap.radius, cap.top.z + cosf(a1) * cap.radius);
+
+        // Semiesfera inferior (XY y ZY)
+        glVertex3f(cap.bottom.x + cosf(a0) * cap.radius, cap.bottom.y - sinf(a0) * cap.radius, cap.bottom.z);
+        glVertex3f(cap.bottom.x + cosf(a1) * cap.radius, cap.bottom.y - sinf(a1) * cap.radius, cap.bottom.z);
+        glVertex3f(cap.bottom.x, cap.bottom.y - sinf(a0) * cap.radius, cap.bottom.z + cosf(a0) * cap.radius);
+        glVertex3f(cap.bottom.x, cap.bottom.y - sinf(a1) * cap.radius, cap.bottom.z + cosf(a1) * cap.radius);
+    }
+
+    glEnd();
     glColor3f(1.0f, 1.0f, 1.0f); // Restablecer color base
+
+    int indices[12][2] = {
+        {0,1}, {1,2}, {2,3}, {3,0},
+        {4,5}, {5,6}, {6,7}, {7,4},
+        {0,4}, {1,5}, {2,6}, {3,7}
+    };
 
     if (punch_time > 0.0f) {
         PunchOBB obb = getPunchOBB();
@@ -581,12 +598,48 @@ void Player::render(Camera* camera)
     glColor3f(1.0f, 1.0f, 1.0f);
 }
 
+Capsule Player::getCapsule()
+{
+    Vector3 pos = model.getTranslation();
+    const float radius = 0.5f;
+    const float height = 2.25f;
+
+    Capsule cap;
+    cap.radius = radius;
+    cap.bottom = pos + Vector3(0.0f, radius, 0.0f);          // y + 0.5f
+    cap.top = pos + Vector3(0.0f, height - radius, 0.0f); // y + 1.75f
+    return cap;
+}
+
+bool Player::testCapsulevsAABB(const Capsule& cap, const AABB& aabb)
+{
+    // Punto en el segmento vertical [bottom, top] más cercano a la AABB
+    float closest_seg_y = std::max(cap.bottom.y, std::min(cap.top.y,
+        (aabb.min.y + aabb.max.y) * 0.5f));
+
+    if (aabb.max.y < cap.bottom.y) closest_seg_y = cap.bottom.y;
+    else if (aabb.min.y > cap.top.y) closest_seg_y = cap.top.y;
+    else closest_seg_y = std::max(cap.bottom.y, std::min(cap.top.y,
+        std::max(aabb.min.y, std::min(cap.bottom.y, aabb.max.y))));
+
+    // Punto de la AABB más cercano a ese punto del segmento
+    float cx = std::max(aabb.min.x, std::min(cap.bottom.x, aabb.max.x));
+    float cy = std::max(aabb.min.y, std::min(closest_seg_y, aabb.max.y));
+    float cz = std::max(aabb.min.z, std::min(cap.bottom.z, aabb.max.z));
+
+    float dx = cap.bottom.x - cx;
+    float dy = closest_seg_y - cy;
+    float dz = cap.bottom.z - cz;
+
+    return (dx * dx + dy * dy + dz * dz) < (cap.radius * cap.radius);
+}
+
 bool Player::checkCollision(Entity* map_entity)
 {
     if (!map_entity || !map_entity->is_collidable) return false;
 
     if (map_entity->collider_type == ColliderType::AABB_BOX) {
-        return testAABBvsAABB(getAABB(), map_entity->getAABB());
+        return testCapsulevsAABB(getCapsule(), map_entity->getAABB());
     }
 
     return false;
