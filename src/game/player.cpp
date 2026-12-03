@@ -67,6 +67,12 @@ void Player::update(float delta_time)
     if (dash_cooldown > 0.0f)
         dash_cooldown -= delta_time;
 
+    if (fireball_cooldown > 0.0f) {
+        fireball_cooldown -= delta_time;
+        if (fireball_cooldown < 0.0f)
+            fireball_cooldown = 0.0f;
+    }
+
     if (dash_time > 0.0f) {
         dash_time -= delta_time;
 
@@ -616,11 +622,15 @@ void Player::punch(int slot)
         }
 
         else if (weapon_slots[slot]->type == Weapon::FIREBALL_WAND) {
-            Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
-            Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
+            if (fireball_cooldown <= 0.0f) {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
 
-            Fireball* fireball = new Fireball(spawn_pos, forward, this);
-            World::getInstance()->root->addChild(fireball);
+                Fireball* fireball = new Fireball(spawn_pos, forward, this);
+                World::getInstance()->root->addChild(fireball);
+
+                fireball_cooldown = FIREBALL_COOLDOWN;
+            }
         }
 
         else if (weapon_slots[slot]->type == Weapon::SWORD) {
