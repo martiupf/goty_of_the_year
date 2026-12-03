@@ -51,10 +51,12 @@ void Fireball::update(float delta_time)
         if (map_entity == this || map_entity == owner)
             continue;
 
-        Player* target_player = dynamic_cast<Player*>(map_entity);
-        if (target_player) {
-            if (testAABBvsAABB(my_aabb, target_player->getAABB())) {
-                target_player->takeDamage(damage); // Quita 10 de vida SIN applyKnockback
+        if (map_entity->is_collidable && map_entity->collider_type == ColliderType::CAPSULE) {
+            if (testCapsulevsAABB(map_entity->getCapsule(), my_aabb)) {
+                Player* target_player = dynamic_cast<Player*>(map_entity);
+                if (target_player) {
+                    target_player->takeDamage(damage); // Quita 10 de vida SIN applyKnockback
+                }
                 if (parent) {
                     parent->removeChild(this);
                 }

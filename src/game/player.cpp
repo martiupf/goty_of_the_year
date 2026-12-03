@@ -21,7 +21,7 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     jump_pressed = false;
 
     is_collidable = true;
-    collider_type = ColliderType::AABB_BOX;
+    collider_type = ColliderType::CAPSULE;
 
     Material material;
     visual = new EntityMesh(mesh, material);
@@ -144,24 +144,25 @@ void Player::update(float delta_time)
                 map_entity) != punch_hit_entities.end())
                 continue;
 
-            if (!testOBBvsAABB(punch_obb, map_entity->getAABB()))
-                continue;
-
-            // si se toca un arma
             Weapon* weapon = dynamic_cast<Weapon*>(map_entity);
-
             if (weapon && weapon->state == Weapon::ON_GROUND) {
-                weapon_to_pickup = weapon;
-                break;
+                if (testOBBvsAABB(punch_obb, weapon->getAABB())) {
+                    weapon_to_pickup = weapon;
+                    break;
+                }
+                continue;
             }
 
-            // si se toca a un jugador
-            Player* target_player = dynamic_cast<Player*>(map_entity);
+            if (map_entity->collider_type == ColliderType::CAPSULE) {
+                if (!testOBBvsCapsule(punch_obb, map_entity->getCapsule()))
+                    continue;
 
-            if (target_player) {
-                target_player->takeDamage(PUNCH_DAMAGE);
-                target_player->applyKnockback(punch_obb.forward);
-                punch_hit_entities.push_back(map_entity);
+                Player* target_player = dynamic_cast<Player*>(map_entity);
+                if (target_player) {
+                    target_player->takeDamage(PUNCH_DAMAGE);
+                    target_player->applyKnockback(punch_obb.forward);
+                    punch_hit_entities.push_back(map_entity);
+                }
             }
         }
 
@@ -201,12 +202,15 @@ void Player::update(float delta_time)
             if (std::find(sword_hit_entities.begin(), sword_hit_entities.end(), map_entity) != sword_hit_entities.end())
                 continue;
 
+            if (map_entity->collider_type != ColliderType::CAPSULE)
+                continue;
+
             Player* target_player = dynamic_cast<Player*>(map_entity);
 
             if (!target_player)
                 continue;
 
-            if (!testOBBvsAABB(sword_obb, target_player->getAABB()))
+            if (!testOBBvsCapsule(sword_obb, target_player->getCapsule()))
                 continue;
 
             target_player->takeDamage(SWORD_DAMAGE);
@@ -611,35 +615,15 @@ Capsule Player::getCapsule()
     return cap;
 }
 
-bool Player::testCapsulevsAABB(const Capsule& cap, const AABB& aabb)
-{
-    // Punto en el segmento vertical [bottom, top] más cercano a la AABB
-    float closest_seg_y = std::max(cap.bottom.y, std::min(cap.top.y,
-        (aabb.min.y + aabb.max.y) * 0.5f));
-
-    if (aabb.max.y < cap.bottom.y) closest_seg_y = cap.bottom.y;
-    else if (aabb.min.y > cap.top.y) closest_seg_y = cap.top.y;
-    else closest_seg_y = std::max(cap.bottom.y, std::min(cap.top.y,
-        std::max(aabb.min.y, std::min(cap.bottom.y, aabb.max.y))));
-
-    // Punto de la AABB más cercano a ese punto del segmento
-    float cx = std::max(aabb.min.x, std::min(cap.bottom.x, aabb.max.x));
-    float cy = std::max(aabb.min.y, std::min(closest_seg_y, aabb.max.y));
-    float cz = std::max(aabb.min.z, std::min(cap.bottom.z, aabb.max.z));
-
-    float dx = cap.bottom.x - cx;
-    float dy = closest_seg_y - cy;
-    float dz = cap.bottom.z - cz;
-
-    return (dx * dx + dy * dy + dz * dz) < (cap.radius * cap.radius);
-}
-
 bool Player::checkCollision(Entity* map_entity)
 {
     if (!map_entity || !map_entity->is_collidable) return false;
 
     if (map_entity->collider_type == ColliderType::AABB_BOX) {
         return testCapsulevsAABB(getCapsule(), map_entity->getAABB());
+    }
+    else if (map_entity->collider_type == ColliderType::CAPSULE) {
+        return testCapsulevsCapsule(getCapsule(), map_entity->getCapsule());
     }
 
     return false;
@@ -734,46 +718,6 @@ PunchOBB Player::getSwordOBB()
     obb.center = pos + obb.forward * 1.6f + Vector3(0.0f, 1.1f, 0.0f);
 
     return obb;
-}
-
-bool Player::testOBBvsAABB(const PunchOBB& obb, const AABB& aabb)
-{
-    float obb_min_y = obb.center.y - obb.half_extents.y;
-    float obb_max_y = obb.center.y + obb.half_extents.y;
-    if (obb_max_y < aabb.min.y || obb_min_y > aabb.max.y)
-        return false;
-
-    float aabb_cx = (aabb.min.x + aabb.max.x) * 0.5f;
-    float aabb_cz = (aabb.min.z + aabb.max.z) * 0.5f;
-    float aabb_hx = (aabb.max.x - aabb.min.x) * 0.5f;
-    float aabb_hz = (aabb.max.z - aabb.min.z) * 0.5f;
-
-    float dx = obb.center.x - aabb_cx;
-    float dz = obb.center.z - aabb_cz;
-
-    float axes[4][2] = {
-        { 1.0f, 0.0f },
-        { 0.0f, 1.0f },
-        { obb.right.x, obb.right.z },
-        { obb.forward.x, obb.forward.z }
-    };
-
-    for (int i = 0; i < 4; ++i) {
-        float ax = axes[i][0];
-        float az = axes[i][1];
-
-        float dist = fabsf(dx * ax + dz * az);
-
-        float r_aabb = aabb_hx * fabsf(ax) + aabb_hz * fabsf(az);
-
-        float r_obb = obb.half_extents.x * fabsf(obb.right.x * ax + obb.right.z * az)
-            + obb.half_extents.z * fabsf(obb.forward.x * ax + obb.forward.z * az);
-
-        if (dist > r_aabb + r_obb)
-            return false;
-    }
-
-    return true;
 }
 
 void Player::applyKnockback(Vector3 direction)

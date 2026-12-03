@@ -73,3 +73,9 @@ AABB Entity::getAABB()
 	world_aabb.max = pos + local_aabb.max;
 	return world_aabb;
 }
+
+Capsule Entity::getCapsule()
+{
+	Vector3 pos = getGlobalMatrix().getTranslation();
+	return { pos, pos, 0.5f };
+}

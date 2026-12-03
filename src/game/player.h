@@ -20,12 +20,6 @@ struct PunchOBB {
 	Vector3 forward;
 };
 
-struct Capsule {
-	Vector3 bottom;
-	Vector3 top;
-	float radius;
-};
-
 class Player : public Entity
 {
 public:
@@ -117,12 +111,10 @@ public:
 	bool checkCollision(Entity* map_entity);
 
 
-	Capsule getCapsule();
-	bool testCapsulevsAABB(const Capsule& cap, const AABB& aabb);
+	Capsule getCapsule() override;
 	PunchOBB getPunchOBB();
-	bool testOBBvsAABB(const PunchOBB& obb, const AABB& aabb);
-
 	PunchOBB getSwordOBB();
+
 	void swordAttack(int slot);
 
 	Weapon* weapon_slots[2] = { nullptr, nullptr };
