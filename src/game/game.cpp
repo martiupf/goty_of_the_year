@@ -132,56 +132,64 @@ void Game::initTitle() {
 	tutorial_button = new Button(window_width / 2.0f -  200.0f, 400, 400, 60, Texture::Get("data/textures/tutorial_button.png"));
 }
 
+void setPreviewLighting(Entity* entity)
+{
+	EntityMesh* entity_mesh = dynamic_cast<EntityMesh*>(entity);
+
+	if (entity_mesh)
+		entity_mesh->receive_lighting = false;
+
+	for (Entity* child : entity->children)
+		setPreviewLighting(child);
+}
+
 void Game::loadMapPreview(const char* filename) {
-	if (preview_root)
-		delete preview_root;
+	if (preview_root) delete preview_root;
 
 	preview_root = new Entity();
-
 	SceneParser parser;
 
-	if (!parser.parse(filename, preview_root))
-		std::cerr << "Error loading map preview: " << filename << std::endl;
-
+	if (!parser.parse(filename, preview_root)) std::cerr << "Error loading map preview: " << filename << std::endl;
 	preview_angle = 0.0f;
 
-	if (!preview_camera)
-		preview_camera = new Camera();
+	setPreviewLighting(preview_root);
 
-	preview_camera->setPerspective(45.0f, 1.0f, 0.1f, 500.0f);
+	if (!preview_camera) preview_camera = new Camera();
+	preview_camera->setPerspective(45.0f, (window_width / 2.0f) / (float)window_height, 0.1f, 500.0f);
 }
 
 void Game::updateMapPreview(float delta_time)
 {
-	if (!preview_camera || !preview_root)
-		return;
-
+	if (!preview_camera || !preview_root) return;
 	preview_angle += delta_time * 0.35f;
 
 	float x = sinf(preview_angle) * preview_distance;
 	float z = cosf(preview_angle) * preview_distance;
 
-	Vector3 eye(
-		preview_center.x + x,
-		preview_center.y + preview_height,
-		preview_center.z + z
-	);
-
+	Vector3 eye( preview_center.x + x, preview_center.y + preview_height, preview_center.z + z);
 	preview_camera->lookAt(eye, preview_center, Vector3(0, 1, 0));
 }
 
 void Game::renderMapPreview()
 {
-	if (!preview_root || !preview_camera)
-		return;
+	if (!preview_root || !preview_camera) return;
 
-	glViewport( window_width / 2, 0, window_width / 2, window_height);
-
+	glViewport( window_width/ 2.5f, 0, window_width / 2, window_height);
 	glEnable(GL_DEPTH_TEST);
 
 	preview_camera->enable();
-
 	preview_root->render(preview_camera);
+}
+
+void Game::initMapSelect()
+{
+	map_select_background = Texture::Get("data/textures/title_background3.png");
+	left_arrow = new Button(20, 250, 30, 30, Texture::Get("data/textures/left_arrow.png") );
+	right_arrow = new Button(window_width - 50, 250, 30, 30, Texture::Get("data/textures/right_arrow.png"));
+	play_map_button = new Button(window_width / 6, window_height / 2, 200, 70, Texture::Get("data/textures/start_button2.png"));
+
+	selected_map = 0;
+	loadMapPreview(map_files[selected_map].c_str());
 }
 
 void Game::initBattle() {
@@ -250,7 +258,7 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 3: FBOs y light_camera preparados" << std::endl;
 
-	if (!loadMap("data/maps/kirbo/kirbo.scene"))
+	if (!loadMap(map_files[selected_map].c_str()))
 		return;
 
 	std::cout << "BATTLE 4: mapa cargado" << std::endl;
@@ -259,7 +267,8 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 5: antes de cargar OBJ" << std::endl;
 
-	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj"); // se podrian poner dos meshes diferentes
+	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj");
+	Mesh* player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
 
 	std::cout << "BATTLE 6: OBJ cargado" << std::endl;
 
@@ -272,7 +281,7 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 9: antes de transferir skinning" << std::endl;
 
-	if (!transferSkinningDataByPosition(player_mesh, animation_source_mesh))
+	if (!transferSkinningDataByPosition(player_mesh, animation_source_mesh) || !transferSkinningDataByPosition(player2_mesh, animation_source_mesh))
 		return;
 
 	std::cout << "BATTLE 10: skinning transferido" << std::endl;
@@ -280,7 +289,7 @@ void Game::initBattle() {
 	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
 	std::cout << "BATTLE 11: player1 creado" << std::endl;
 
-	player2 = new Player(Vector3(3, 0, 0), player_mesh);
+	player2 = new Player(Vector3(3, 0, 0), player2_mesh);
 	std::cout << "BATTLE 12: player2 creado" << std::endl;
 
 	world->root->addChild(player1);
@@ -634,8 +643,36 @@ void Game::render(void)
 
 		glEnable(GL_DEPTH_TEST);
 	}
-	else if (game_state == MAP_SELECT) {
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	else if (game_state == MAP_SELECT)
+	{
+		glViewport(0, 0, window_width, window_height);
+
+		glDisable(GL_DEPTH_TEST);
+
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadIdentity();
+		glOrtho(0, window_width, window_height, 0, -1, 1);
+
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadIdentity();
+
+		glUseProgram(0);
+
+		updateMapSelectLayout();
+		renderTexture(map_select_background, 0, 0, window_width, window_height);
+
+		right_arrow->render();
+		left_arrow->render();
+		play_map_button->render();
+
+		glPopMatrix();
+
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+
+		glMatrixMode(GL_MODELVIEW);
 
 		renderMapPreview();
 	}
@@ -862,8 +899,50 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 	if (game_state == TITLE) {
 		if (event.button == SDL_BUTTON_LEFT) {
 			if (start_button->is_clicked(event)){
+				game_state = MAP_SELECT;
+				initMapSelect();
+				setMouseLocked(false);
+			}
+
+			if (tutorial_button->is_clicked(event)) {
+				
+
+			}
+		}
+
+		return;
+	}
+	else if (game_state == MAP_SELECT) {
+		if (event.button == SDL_BUTTON_LEFT)
+		{
+			if (left_arrow->is_clicked(event))
+			{
+				selected_map--;
+
+				if (selected_map < 0)
+					selected_map = (int)map_files.size() - 1;
+
+				loadMapPreview(map_files[selected_map].c_str());
+			}
+			else if (right_arrow->is_clicked(event))
+			{
+				selected_map++;
+
+				if (selected_map >= map_files.size())
+					selected_map = 0;
+
+				loadMapPreview(map_files[selected_map].c_str());
+			}
+			else if (play_map_button->is_clicked(event))
+			{
+				winner = NO_WINNER;
+
 				game_state = BATTLE;
-				initBattle();
+
+				loadMap(map_files[selected_map].c_str());
+
+				initBattle(); // Lo adaptaremos a tu initBattle actual.
+
 				setMouseLocked(true);
 			}
 		}
@@ -1179,6 +1258,22 @@ void Game::updateTitleLayout()
 
 	tutorial_button->button_x = x;
 	tutorial_button->button_y = 400;
+}
+
+
+void Game::updateMapSelectLayout()
+{
+	if (!left_arrow || !right_arrow || !play_map_button)
+		return;
+
+	left_arrow->button_x = 20.0f;
+	left_arrow->button_y = window_height / 2;
+
+	right_arrow->button_x = window_width - 50.0f;
+	right_arrow->button_y = window_height / 2;
+
+	play_map_button->button_x = window_width / 8;
+	play_map_button->button_y = window_height / 2.0f;
 }
 
 void Player::updateAnimation(AnimationState new_state)

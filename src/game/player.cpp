@@ -66,7 +66,7 @@ void Player::update(float delta_time)
         float dash_speed = DASH_METERS / DASH_DURATION;
         Vector3 movement = dash_dir * dash_speed * delta_time;
 
-        // Colisión eje X
+        // Colision eje X
         Vector3 pos = model.getTranslation();
         model.setTranslation(pos + Vector3(movement.x, 0.0f, 0.0f));
         for (Entity* map_entity : World::getInstance()->root->children) {
@@ -76,7 +76,7 @@ void Player::update(float delta_time)
             }
         }
 
-        // Colisión eje Z
+        // Colision eje Z
         pos = model.getTranslation();
         model.setTranslation(pos + Vector3(0.0f, 0.0f, movement.z));
         for (Entity* map_entity : World::getInstance()->root->children) {
