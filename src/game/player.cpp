@@ -231,7 +231,6 @@ void Player::update(float delta_time)
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
-                knockback_vel.x = 0.0f;
                 break;
             }
         }
@@ -242,7 +241,6 @@ void Player::update(float delta_time)
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
-                knockback_vel.z = 0.0f;
                 break;
             }
         }
