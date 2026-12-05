@@ -99,6 +99,11 @@ void Weapon::update(float delta_time)
                 return true;
             if (map_entity->collider_type == ColliderType::CYLINDER && testAABBvsCylinder(my_aabb, map_entity->getCylinder()))
                 return true;
+            if (map_entity->collider_type == ColliderType::MESH) {
+                EntityMesh* mesh_entity = dynamic_cast<EntityMesh*>(map_entity);
+                if (testAABBvsMesh(my_aabb, mesh_entity))
+                    return true;
+            }
         }
         return false;
         };

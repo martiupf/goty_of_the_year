@@ -2,6 +2,57 @@
 #include "graphics/shader.h"
 #include "graphics/texture.h"
 
+namespace
+{
+    bool overlapsOnAxis(const Vector3& axis, const Vector3& a, const Vector3& b, const Vector3& c,
+        const Vector3& halfsize)
+    {
+        if (axis.x * axis.x + axis.y * axis.y + axis.z * axis.z < 1e-12f)
+            return true;
+
+        const float projection_a = axis.dot(a);
+        const float projection_b = axis.dot(b);
+        const float projection_c = axis.dot(c);
+        const float triangle_min = std::min(projection_a, std::min(projection_b, projection_c));
+        const float triangle_max = std::max(projection_a, std::max(projection_b, projection_c));
+        const float box_radius = halfsize.x * fabsf(axis.x)
+            + halfsize.y * fabsf(axis.y)
+            + halfsize.z * fabsf(axis.z);
+
+        return triangle_min <= box_radius && triangle_max >= -box_radius;
+    }
+
+    bool triangleIntersectsAABB(const Vector3& vertex_a, const Vector3& vertex_b,
+        const Vector3& vertex_c, const AABB& aabb)
+    {
+        const Vector3 center = (aabb.min + aabb.max) * 0.5f;
+        const Vector3 halfsize = (aabb.max - aabb.min) * 0.5f;
+        const Vector3 a = vertex_a - center;
+        const Vector3 b = vertex_b - center;
+        const Vector3 c = vertex_c - center;
+        const Vector3 edges[] = { b - a, c - b, a - c };
+        const Vector3 box_axes[] = {
+            Vector3(1.0f, 0.0f, 0.0f),
+            Vector3(0.0f, 1.0f, 0.0f),
+            Vector3(0.0f, 0.0f, 1.0f)
+        };
+
+        for (const Vector3& axis : box_axes)
+            if (!overlapsOnAxis(axis, a, b, c, halfsize))
+                return false;
+
+        if (!overlapsOnAxis(edges[0].cross(edges[1]), a, b, c, halfsize))
+            return false;
+
+        for (const Vector3& edge : edges)
+            for (const Vector3& axis : box_axes)
+                if (!overlapsOnAxis(edge.cross(axis), a, b, c, halfsize))
+                    return false;
+
+        return true;
+    }
+}
+
 EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
     : mesh(mesh), material(material) {
     if (!this->material.shader) {
@@ -52,6 +103,127 @@ EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
             local_aabb.max.z = std::max(local_aabb.max.z, p.z);
         }
     }
+}
+
+bool EntityMesh::testSphereCollision(Vector3 center, float radius)
+{
+    if (!mesh)
+        return false;
+
+    Vector3 collision;
+    Vector3 normal;
+
+    if (isInstanced && !models.empty())
+    {
+        Matrix44 parent_matrix;
+        if (parent)
+            parent_matrix = parent->getGlobalMatrix();
+
+        for (const Matrix44& instance_model : models)
+        {
+            Matrix44 global_matrix = parent ? instance_model * parent_matrix : instance_model;
+            if (mesh->testSphereCollision(global_matrix, center, radius, collision, normal))
+                return true;
+        }
+
+        return false;
+    }
+
+    return mesh->testSphereCollision(getGlobalMatrix(), center, radius, collision, normal);
+}
+
+bool EntityMesh::testCapsuleCollision(const Capsule& capsule)
+{
+    const Vector3 segment = capsule.top - capsule.bottom;
+    const float segment_length = static_cast<float>(segment.length());
+    const float sample_spacing = std::max(capsule.radius * 0.5f, 0.01f);
+    const int intervals = std::max(1, static_cast<int>(std::ceil(segment_length / sample_spacing)));
+
+    for (int i = 0; i <= intervals; ++i)
+    {
+        const float t = static_cast<float>(i) / intervals;
+        const Vector3 center = capsule.bottom + segment * t;
+        if (testSphereCollision(center, capsule.radius))
+            return true;
+    }
+
+    return false;
+}
+
+bool EntityMesh::intersectsAABB(const AABB& aabb)
+{
+    if (!mesh)
+        return false;
+
+    const unsigned int vertex_count = mesh->getNumVertices();
+    if (vertex_count < 3)
+        return false;
+
+    auto test_transform = [this, &aabb, vertex_count](const Matrix44& transform)
+    {
+        const BoundingBox world_box = transformBoundingBox(transform, mesh->box);
+        const AABB mesh_aabb = {
+            world_box.center - world_box.halfsize,
+            world_box.center + world_box.halfsize
+        };
+
+        if (mesh_aabb.min.x > aabb.max.x || mesh_aabb.max.x < aabb.min.x
+            || mesh_aabb.min.y > aabb.max.y || mesh_aabb.max.y < aabb.min.y
+            || mesh_aabb.min.z > aabb.max.z || mesh_aabb.max.z < aabb.min.z)
+            return false;
+
+        auto get_vertex = [this](unsigned int index)
+        {
+            return mesh->interleaved.empty()
+                ? mesh->vertices[index]
+                : mesh->interleaved[index].vertex;
+        };
+
+        auto triangle_intersects = [&](unsigned int a, unsigned int b, unsigned int c)
+        {
+            if (a >= vertex_count || b >= vertex_count || c >= vertex_count)
+                return false;
+
+            return triangleIntersectsAABB(
+                transform * get_vertex(a),
+                transform * get_vertex(b),
+                transform * get_vertex(c),
+                aabb);
+        };
+
+        if (!mesh->indices.empty())
+        {
+            for (const Vector3u& triangle : mesh->indices)
+                if (triangle_intersects(triangle.x, triangle.y, triangle.z))
+                    return true;
+        }
+        else
+        {
+            for (unsigned int i = 0; i + 2 < vertex_count; i += 3)
+                if (triangle_intersects(i, i + 1, i + 2))
+                    return true;
+        }
+
+        return false;
+    };
+
+    if (isInstanced && !models.empty())
+    {
+        Matrix44 parent_matrix;
+        if (parent)
+            parent_matrix = parent->getGlobalMatrix();
+
+        for (const Matrix44& instance_model : models)
+        {
+            const Matrix44 global_matrix = parent ? instance_model * parent_matrix : instance_model;
+            if (test_transform(global_matrix))
+                return true;
+        }
+
+        return false;
+    }
+
+    return test_transform(getGlobalMatrix());
 }
 
 //Render the mesh in the world

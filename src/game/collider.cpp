@@ -1,5 +1,6 @@
 #include "collider.h"
 #include "player.h"
+#include "entityMesh.h"
 #include <cmath>
 #include <algorithm>
 #include <vector>
@@ -21,6 +22,11 @@ bool testAABBvsCylinder(const AABB& aabb, const Cylinder& cylinder)
     float dx = cylinder.center.x - closest_x;
     float dz = cylinder.center.z - closest_z;
     return dx * dx + dz * dz <= cylinder.radius * cylinder.radius;
+}
+
+bool testAABBvsMesh(const AABB& aabb, EntityMesh* mesh)
+{
+    return mesh && mesh->intersectsAABB(aabb);
 }
 
 bool testCapsulevsAABB(const Capsule& cap, const AABB& aabb)
