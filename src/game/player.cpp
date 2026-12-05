@@ -4,6 +4,7 @@
 #include "fireball.h"
 #include "world.h"
 #include "game.h"
+#include "entityMesh.h"
 #include <cmath>
 #include <algorithm>
 
@@ -595,6 +596,10 @@ bool Player::checkCollision(Entity* map_entity)
     }
     else if (map_entity->collider_type == ColliderType::CYLINDER) {
         return testCapsulevsCylinder(getCapsule(), map_entity->getCylinder());
+    }
+    else if (map_entity->collider_type == ColliderType::MESH) {
+        EntityMesh* mesh_entity = dynamic_cast<EntityMesh*>(map_entity);
+        return mesh_entity && mesh_entity->testCapsuleCollision(getCapsule());
     }
 
     return false;

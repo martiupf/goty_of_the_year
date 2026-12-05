@@ -24,6 +24,10 @@ public:
     bool receive_blob_shadows = true;
     std::vector<Matrix44> models;
 
+    bool testSphereCollision(Vector3 center, float radius);
+    bool testCapsuleCollision(const Capsule& capsule);
+    bool intersectsAABB(const AABB& aabb);
+
     void render(Camera* camera) override;
     void update(float elapsed_time) override;
 };

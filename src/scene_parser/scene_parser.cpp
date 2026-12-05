@@ -147,6 +147,19 @@ bool SceneParser::parse(const char* filename, Entity* root)
             new_entity->local_cylinder.min_y = b_min.y;
             new_entity->local_cylinder.max_y = b_max.y;
         }
+        else if (base_name.rfind("mesh", 0) == 0)
+        {
+            if (!mesh->createCollisionModel())
+            {
+                std::cerr << "Error creating collision model for mesh: "
+                    << mesh_name << std::endl;
+                mesh_load_failed = true;
+                continue;
+            }
+
+            new_entity->is_collidable = true;
+            new_entity->collider_type = ColliderType::MESH;
+        }
         else
         {
             new_entity->is_collidable = false;

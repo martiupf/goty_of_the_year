@@ -198,7 +198,7 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 3: FBOs y light_camera preparados" << std::endl;
 
-	if (!loadMap("data/maps/battlefield/battlefield.scene"))
+	if (!loadMap("data/maps/kirbo/kirbo.scene"))
 		return;
 
 	std::cout << "BATTLE 4: mapa cargado" << std::endl;
