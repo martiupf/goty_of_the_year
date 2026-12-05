@@ -2,6 +2,7 @@
 #include "scene_parser/scene_parser.h"
 #include "framework/animation.h"
 #include <cmath>
+#include <filesystem>
 #include <map>
 #include <tuple>
 
@@ -281,15 +282,50 @@ bool Game::loadMap(const char* scene_filepath)
 		skybox_tex = new Texture();
 	}
 
-	std::vector<std::string> faces = {
-		"data/skybox/right.png",  // +X
-		"data/skybox/left.png",   // -X
-		"data/skybox/top.png",    // +Y
-		"data/skybox/bottom.png", // -Y
-		"data/skybox/front.png",  // +Z
-		"data/skybox/back.png"    // -Z
+	const std::filesystem::path map_skybox_directory =
+		std::filesystem::path(scene_filepath).parent_path() / "skybox";
+	std::vector<std::string> skybox_face_names = {
+		"right.png", "left.png", "up.png", "down.png", "front.png", "back.png"
 	};
-	skybox_tex->loadCubemap("skybox", faces);
+	auto has_skybox_faces = [&map_skybox_directory](const std::vector<std::string>& face_names) {
+		for (const std::string& face_name : face_names) {
+			if (!std::filesystem::exists(map_skybox_directory / face_name))
+				return false;
+		}
+		return true;
+	};
+	const bool rotate_map_skybox_faces = has_skybox_faces(skybox_face_names);
+
+	if (!rotate_map_skybox_faces) {
+		skybox_face_names = {
+			"right.png", "left.png", "top.png", "bottom.png", "front.png", "back.png"
+		};
+	}
+
+	std::vector<std::string> faces;
+	if (has_skybox_faces(skybox_face_names)) {
+		skybox_rotate_faces = rotate_map_skybox_faces;
+		std::cout << " + Loading map skybox: " << map_skybox_directory.string() << std::endl;
+		for (const std::string& face_name : skybox_face_names)
+			faces.push_back((map_skybox_directory / face_name).string());
+	}
+	else {
+		skybox_rotate_faces = false;
+		std::cout << " + Map skybox not found; loading default skybox" << std::endl;
+		faces = {
+			"data/skybox/right.png",  // +X
+			"data/skybox/left.png",   // -X
+			"data/skybox/top.png",    // +Y
+			"data/skybox/bottom.png", // -Y
+			"data/skybox/front.png",  // +Z
+			"data/skybox/back.png"    // -Z
+		};
+	}
+
+	if (!skybox_tex->loadCubemap("skybox", faces)) {
+		std::cerr << "[ERROR] Failed to load skybox for map: " << scene_filepath << std::endl;
+		return false;
+	}
 
 	glBindTexture(GL_TEXTURE_CUBE_MAP, skybox_tex->texture_id);
 	glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -457,6 +493,7 @@ void Game::renderScene(Camera* camera)
 		skybox_shader->enable();
 		skybox_shader->setUniform("u_viewprojection", camera->viewprojection_matrix);
 		skybox_shader->setUniform("u_model", sky_model);
+		skybox_shader->setUniform("u_rotate_skybox_faces", skybox_rotate_faces);
 		skybox_shader->setTexture("u_texture", skybox_tex, 0);
 
 		skybox_mesh->render(GL_TRIANGLES);
