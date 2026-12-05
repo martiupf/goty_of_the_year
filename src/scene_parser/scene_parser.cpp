@@ -1,4 +1,3 @@
-
 #include "scene_parser.h"
 
 #include "graphics/material.h"

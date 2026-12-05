@@ -87,8 +87,30 @@ public:
 	Button* start_button;
 	Button* tutorial_button;
 
+	//map selector
+	Entity* preview_root = nullptr;
+	Camera* preview_camera = nullptr;
+	float preview_angle = 10.0f;
+	float preview_distance = 100.0f;
+	float preview_height = 20.0f;
+	Button* left_arrow;
+	Button* right_arrow;
+	Button* play_map_button;
+	Texture* map_select_background;
+
+	//victory screen
 	Button* replay_button;
 	Button* return_title_button;
+
+	Vector3 preview_center = Vector3(0, 0, 0);
+
+	int selected_map = 0;
+	std::vector<std::string> map_files = {
+		"data/maps/battlefield/battlefield.scene",
+		"data/maps/kirbo/kirbo.scene",
+		"data/maps/space arena/arena_circular.scene",
+	};
+
 
 	Game( int window_width, int window_height, SDL_Window* window );
 
@@ -103,11 +125,17 @@ public:
 
 	//game_state flow
 	void initTitle();
-	void initMapSelect();
 	void initBattle();
 	void initVictoryScreen();
 	void checkVictory();
 	Winner winner = NO_WINNER;
+
+	//map select
+	void initMapSelect();
+	void loadMapPreview(const char* filename);
+	void updateMapPreview(float delta_time);
+	void renderMapPreview();
+	void updateMapSelectLayout();
 
 	bool loadMap(const char* scene_filepath);
 
@@ -132,8 +160,8 @@ public:
 
 	void updateOrbitCamera();
 
-	//n
 	void updateThirdPersonCamera(Camera* camera, Player* player);
+
 
 private:
 	static bool transferSkinningDataByPosition(Mesh* target, const Mesh* source);
