@@ -24,8 +24,9 @@ public:
     bool receive_blob_shadows = true;
     std::vector<Matrix44> models;
 
-    bool testSphereCollision(Vector3 center, float radius);
-    bool testCapsuleCollision(const Capsule& capsule);
+    bool testSphereCollision(Vector3 center, float radius, Vector3* collision_normal = nullptr);
+    bool testCapsuleCollision(const Capsule& capsule, Vector3* collision_normal = nullptr,
+        Vector3 movement = Vector3(0.0f, 0.0f, 0.0f));
     bool intersectsAABB(const AABB& aabb);
 
     void render(Camera* camera) override;

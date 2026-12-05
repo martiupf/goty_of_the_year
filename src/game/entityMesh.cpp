@@ -105,7 +105,7 @@ EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
     }
 }
 
-bool EntityMesh::testSphereCollision(Vector3 center, float radius)
+bool EntityMesh::testSphereCollision(Vector3 center, float radius, Vector3* collision_normal)
 {
     if (!mesh)
         return false;
@@ -123,31 +123,62 @@ bool EntityMesh::testSphereCollision(Vector3 center, float radius)
         {
             Matrix44 global_matrix = parent ? instance_model * parent_matrix : instance_model;
             if (mesh->testSphereCollision(global_matrix, center, radius, collision, normal))
+            {
+                if (collision_normal)
+                    *collision_normal = normal;
                 return true;
+            }
         }
 
         return false;
     }
 
-    return mesh->testSphereCollision(getGlobalMatrix(), center, radius, collision, normal);
+    if (!mesh->testSphereCollision(getGlobalMatrix(), center, radius, collision, normal))
+        return false;
+
+    if (collision_normal)
+        *collision_normal = normal;
+    return true;
 }
 
-bool EntityMesh::testCapsuleCollision(const Capsule& capsule)
+bool EntityMesh::testCapsuleCollision(const Capsule& capsule, Vector3* collision_normal, Vector3 movement)
 {
     const Vector3 segment = capsule.top - capsule.bottom;
     const float segment_length = static_cast<float>(segment.length());
     const float sample_spacing = std::max(capsule.radius * 0.5f, 0.01f);
     const int intervals = std::max(1, static_cast<int>(std::ceil(segment_length / sample_spacing)));
+    bool collided = false;
+    float best_approach = -FLT_MAX;
+    Vector3 best_normal;
 
     for (int i = 0; i <= intervals; ++i)
     {
         const float t = static_cast<float>(i) / intervals;
         const Vector3 center = capsule.bottom + segment * t;
-        if (testSphereCollision(center, capsule.radius))
+        Vector3 normal;
+        if (!testSphereCollision(center, capsule.radius, collision_normal ? &normal : nullptr))
+            continue;
+
+        collided = true;
+        if (!collision_normal)
             return true;
+
+        if (normal.length() > 0.001f)
+            normal.normalize();
+        if (normal.dot(movement) > 0.0f)
+            normal *= -1.0f;
+
+        const float approach = -normal.dot(movement);
+        if (approach > best_approach)
+        {
+            best_approach = approach;
+            best_normal = normal;
+        }
     }
 
-    return false;
+    if (collided && collision_normal)
+        *collision_normal = best_normal;
+    return collided;
 }
 
 bool EntityMesh::intersectsAABB(const AABB& aabb)

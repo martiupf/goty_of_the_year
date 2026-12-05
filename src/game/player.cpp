@@ -224,12 +224,41 @@ void Player::update(float delta_time)
     // Aplicar desplazamiento horizontal por knockback
     if (knockback_vel.length() > 0.05f) {
         Vector3 kb_move = knockback_vel * delta_time;
+        auto redirectImpulseOnRamp = [this, &kb_move, delta_time](Entity* map_entity)
+        {
+            if (!map_entity || map_entity->collider_type != ColliderType::MESH)
+                return;
+
+            EntityMesh* mesh_entity = dynamic_cast<EntityMesh*>(map_entity);
+            Vector3 normal;
+            const Vector3 incoming(knockback_vel.x, 0.0f, knockback_vel.z);
+            if (!mesh_entity || !mesh_entity->testCapsuleCollision(getCapsule(), &normal, incoming))
+                return;
+
+            const float horizontal_normal_squared = normal.x * normal.x + normal.z * normal.z;
+            if (normal.y < 0.25f || normal.y > 0.97f || horizontal_normal_squared < 0.04f)
+                return;
+
+            const float into_surface = incoming.dot(normal);
+            const float incoming_speed = static_cast<float>(incoming.length());
+            if (into_surface >= -incoming_speed * 0.15f)
+                return;
+
+            const Vector3 redirected = incoming - normal * into_surface;
+            knockback_vel.x = redirected.x;
+            knockback_vel.z = redirected.z;
+            const float ramp_up_speed = std::min(redirected.y, 6.0f);
+            if (ramp_up_speed > vertical_velocity)
+                vertical_velocity = ramp_up_speed;
+            kb_move = knockback_vel * delta_time;
+        };
 
         // Colisión eje X
         Vector3 pos = model.getTranslation();
         model.setTranslation(pos + Vector3(kb_move.x, 0.0f, 0.0f));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                redirectImpulseOnRamp(map_entity);
                 model.setTranslation(pos);
                 break;
             }
@@ -240,6 +269,7 @@ void Player::update(float delta_time)
         model.setTranslation(pos + Vector3(0.0f, 0.0f, kb_move.z));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
+                redirectImpulseOnRamp(map_entity);
                 model.setTranslation(pos);
                 break;
             }
