@@ -132,6 +132,58 @@ void Game::initTitle() {
 	tutorial_button = new Button(window_width / 2.0f -  200.0f, 400, 400, 60, Texture::Get("data/textures/tutorial_button.png"));
 }
 
+void Game::loadMapPreview(const char* filename) {
+	if (preview_root)
+		delete preview_root;
+
+	preview_root = new Entity();
+
+	SceneParser parser;
+
+	if (!parser.parse(filename, preview_root))
+		std::cerr << "Error loading map preview: " << filename << std::endl;
+
+	preview_angle = 0.0f;
+
+	if (!preview_camera)
+		preview_camera = new Camera();
+
+	preview_camera->setPerspective(45.0f, 1.0f, 0.1f, 500.0f);
+}
+
+void Game::updateMapPreview(float delta_time)
+{
+	if (!preview_camera || !preview_root)
+		return;
+
+	preview_angle += delta_time * 0.35f;
+
+	float x = sinf(preview_angle) * preview_distance;
+	float z = cosf(preview_angle) * preview_distance;
+
+	Vector3 eye(
+		preview_center.x + x,
+		preview_center.y + preview_height,
+		preview_center.z + z
+	);
+
+	preview_camera->lookAt(eye, preview_center, Vector3(0, 1, 0));
+}
+
+void Game::renderMapPreview()
+{
+	if (!preview_root || !preview_camera)
+		return;
+
+	glViewport( window_width / 2, 0, window_width / 2, window_height);
+
+	glEnable(GL_DEPTH_TEST);
+
+	preview_camera->enable();
+
+	preview_root->render(preview_camera);
+}
+
 void Game::initBattle() {
 
 	std::cout << "BATTLE 1: entrando en initBattle" << std::endl;
@@ -582,6 +634,11 @@ void Game::render(void)
 
 		glEnable(GL_DEPTH_TEST);
 	}
+	else if (game_state == MAP_SELECT) {
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+		renderMapPreview();
+	}
 	else if (game_state == BATTLE)
 	{
 		World* world = World::getInstance();
@@ -643,6 +700,11 @@ void Game::render(void)
 
 void Game::update(double seconds_elapsed)
 {
+	if (game_state == MAP_SELECT)
+	{
+		updateMapPreview(seconds_elapsed);
+		return;
+	}
 
 	if (game_state != BATTLE)
 		return;

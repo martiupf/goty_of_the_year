@@ -90,6 +90,23 @@ public:
 	Button* replay_button;
 	Button* return_title_button;
 
+	//map selector
+	Entity* preview_root = nullptr;
+	Camera* preview_camera = nullptr;
+
+	float preview_angle = 0.0f;
+	float preview_distance = 25.0f;
+	float preview_height = 12.0f;
+
+	Vector3 preview_center = Vector3(0, 0, 0);
+
+	int selected_map = 0;
+	std::vector<std::string> map_files = {
+		"data/maps/battlefield/battlefield.scene",
+		"data/maps/space arena/space_arena.scene",
+	};
+
+
 	Game( int window_width, int window_height, SDL_Window* window );
 
 	//main functions
@@ -108,6 +125,11 @@ public:
 	void initVictoryScreen();
 	void checkVictory();
 	Winner winner = NO_WINNER;
+
+	//map select
+	void loadMapPreview(const char* filename);
+	void updateMapPreview(float delta_time);
+	void renderMapPreview();
 
 	bool loadMap(const char* scene_filepath);
 
@@ -132,8 +154,8 @@ public:
 
 	void updateOrbitCamera();
 
-	//n
 	void updateThirdPersonCamera(Camera* camera, Player* player);
+
 
 private:
 	static bool transferSkinningDataByPosition(Mesh* target, const Mesh* source);
