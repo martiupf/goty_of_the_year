@@ -58,6 +58,9 @@ public:
 	const float JUMP_RELEASE_SPEED = 4.0f;
 	const float MAX_FALL_SPEED = -24.0f;
 
+	float coyote_timer = 0.0f;
+	const float COYOTE_TIME = 0.15f;
+
 	
 	void takeDamage(float amount);
 

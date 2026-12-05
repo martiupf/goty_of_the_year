@@ -261,9 +261,11 @@ void Player::update(float delta_time)
         can_dash = true;
         can_double_jump = true;
         time_since_grounded = 0.0f;
+        coyote_timer = COYOTE_TIME;
     }
     else {
         time_since_grounded += delta_time;
+        coyote_timer = std::max(0.0f, coyote_timer - delta_time);
     }
     Entity::update(delta_time);
 }
@@ -329,10 +331,11 @@ void Player::jump(float delta_time) {
         return;
     }
 
-    if (!jump_pressed && (is_grounded || (can_jump_after_dash && post_dash_jump_timer > 0.0f))) {
+    if (!jump_pressed && (is_grounded || coyote_timer > 0.0f || (can_jump_after_dash && post_dash_jump_timer > 0.0f))) {
 
         vertical_velocity = JUMP_SPEED;
         is_grounded = false;
+        coyote_timer = 0.0f;
 
         is_jump_held = true;
         jump_hold_time = 0.0f;
@@ -382,6 +385,7 @@ void Player::dash() {
     dash_dir = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
     vertical_velocity = 0.0f;
     is_grounded = false;
+    coyote_timer = 0.0f;
     time_since_grounded = 1.0f;
 }
 
