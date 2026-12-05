@@ -45,6 +45,7 @@ public:
 	Texture* skybox_tex = nullptr;
 	Mesh* skybox_mesh = nullptr;
 	Shader* skybox_shader = nullptr;
+	bool skybox_rotate_faces = false;
 
 	//window
 	SDL_Window* window;
