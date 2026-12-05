@@ -1,6 +1,7 @@
 #include "player.h"
 #include "weapon.h"
 #include "collider.h"
+#include "fireball.h"
 #include "world.h"
 #include "game.h"
 #include <cmath>
@@ -20,9 +21,7 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     jump_pressed = false;
 
     is_collidable = true;
-    collider_type = ColliderType::AABB_BOX;
-    local_aabb.min = Vector3(-0.5f, 0.0f, -0.5f);
-    local_aabb.max = Vector3(0.5f, 2.25f, 0.5f);
+    collider_type = ColliderType::CAPSULE;
 
     Material material;
     visual = new EntityMesh(mesh, material);
@@ -31,6 +30,8 @@ Player::Player(Vector3 start_position, Mesh* mesh)
     visual->cast_shadows = false;
     visual->receive_blob_shadows = false;
     addChild(visual);
+
+    animator.playAnimation("data/mario/idle.skanim", true);
 }
 
 void Player::update(float delta_time)
@@ -63,6 +64,12 @@ void Player::update(float delta_time)
 
     if (dash_cooldown > 0.0f)
         dash_cooldown -= delta_time;
+
+    if (fireball_cooldown > 0.0f) {
+        fireball_cooldown -= delta_time;
+        if (fireball_cooldown < 0.0f)
+            fireball_cooldown = 0.0f;
+    }
 
     if (dash_time > 0.0f) {
         dash_time -= delta_time;
@@ -137,24 +144,25 @@ void Player::update(float delta_time)
                 map_entity) != punch_hit_entities.end())
                 continue;
 
-            if (!testOBBvsAABB(punch_obb, map_entity->getAABB()))
-                continue;
-
-            // si se toca un arma
             Weapon* weapon = dynamic_cast<Weapon*>(map_entity);
-
             if (weapon && weapon->state == Weapon::ON_GROUND) {
-                weapon_to_pickup = weapon;
-                break;
+                if (testOBBvsAABB(punch_obb, weapon->getAABB())) {
+                    weapon_to_pickup = weapon;
+                    break;
+                }
+                continue;
             }
 
-            // si se toca a un jugador
-            Player* target_player = dynamic_cast<Player*>(map_entity);
+            if (map_entity->collider_type == ColliderType::CAPSULE) {
+                if (!testOBBvsCapsule(punch_obb, map_entity->getCapsule()))
+                    continue;
 
-            if (target_player) {
-                target_player->takeDamage(PUNCH_DAMAGE);
-                target_player->applyKnockback(punch_obb.forward);
-                punch_hit_entities.push_back(map_entity);
+                Player* target_player = dynamic_cast<Player*>(map_entity);
+                if (target_player) {
+                    target_player->takeDamage(PUNCH_DAMAGE);
+                    target_player->applyKnockback(punch_obb.forward);
+                    punch_hit_entities.push_back(map_entity);
+                }
             }
         }
 
@@ -172,6 +180,56 @@ void Player::update(float delta_time)
 
     else if (punch_cooldown > 0.0f) {
         punch_cooldown -= delta_time;
+    }
+
+    if (sword_animation_time > 0.0f)
+    {
+        sword_animation_time -= delta_time;
+
+        if (sword_animation_time < 0.0f)
+            sword_animation_time = 0.0f;
+    }
+
+    if (sword_time > 0.0f)
+    {
+        PunchOBB sword_obb = getSwordOBB();
+
+        for (Entity* map_entity : World::getInstance()->root->children)
+        {
+            if (map_entity == this)
+                continue;
+
+            if (std::find(sword_hit_entities.begin(), sword_hit_entities.end(), map_entity) != sword_hit_entities.end())
+                continue;
+
+            if (map_entity->collider_type != ColliderType::CAPSULE)
+                continue;
+
+            Player* target_player = dynamic_cast<Player*>(map_entity);
+
+            if (!target_player)
+                continue;
+
+            if (!testOBBvsCapsule(sword_obb, target_player->getCapsule()))
+                continue;
+
+            target_player->takeDamage(SWORD_DAMAGE);
+            target_player->applyKnockback(sword_obb.forward);
+
+            sword_hit_entities.push_back(map_entity);
+        }
+
+        sword_time -= delta_time;
+
+        if (sword_time <= 0.0f)
+        {
+            sword_time = 0.0f;
+            sword_cooldown = SWORD_RECOVERY;
+        }
+    }
+    else if (sword_cooldown > 0.0f)
+    {
+        sword_cooldown -= delta_time;
     }
 
     // Aplicar desplazamiento horizontal por knockback
@@ -228,6 +286,8 @@ void Player::move(Vector3 direction, float delta_time) {
     float length = sqrt(direction.x * direction.x + direction.z * direction.z);
 
     if (length > 0.0f) {
+        if (is_grounded&& punch_time <= 0.0f && sword_animation_time <= 0.0f) updateAnimation(RUNNING);
+
         direction.x /= length;
         direction.z /= length;
 
@@ -237,6 +297,8 @@ void Player::move(Vector3 direction, float delta_time) {
         }
     }
     else {
+        if (is_grounded && punch_time <= 0.0f && sword_animation_time <= 0.0f) updateAnimation(IDLE);
+
         direction.x = 0.0f;
         direction.z = 0.0f;
     }
@@ -279,8 +341,8 @@ void Player::move(Vector3 direction, float delta_time) {
     if (collision_z)
         model.setTranslation(position);
 
-    // 2. Interpolación suave del giro (estilo Fall Guys)
-    if (punch_time <= 0.0f) {
+    //interpolacion del giro
+    if (punch_time <= 0.0f && sword_animation_time <= 0.0f) {
         float diff = target_yaw - current_yaw;
         while (diff > 3.14159265f)  diff -= 6.28318530f;
         while (diff < -3.14159265f) diff += 6.28318530f;
@@ -307,6 +369,7 @@ void Player::jump(float delta_time) {
     }
 
     if (!jump_pressed && (is_grounded || (can_jump_after_dash && post_dash_jump_timer > 0.0f))) {
+
         vertical_velocity = JUMP_SPEED;
         is_grounded = false;
 
@@ -316,6 +379,8 @@ void Player::jump(float delta_time) {
         can_jump_after_dash = false;
         jump_queued = false;
         post_dash_jump_timer = 0.0f;
+
+        updateAnimation(JUMPING);
     }
 }
 
@@ -420,45 +485,64 @@ void Player::applyGravity(float delta_time)
 //This is only to see the hitbox visually for debugging
 void Player::render(Camera* camera)
 {
-    // 1. Render normal de la entidad (dibuja al personaje y sus hijos)
     Entity::render(camera);
+    // Dibujar la cápsula de colisión en cyan
+    Capsule cap = getCapsule();
+    const int segs = 16;
 
-    if (World::instance && World::instance->is_shadow_pass)
-        return;
-
-    // 2. Dibujar directamente la AABB
-    AABB box = getAABB();
-
-    Vector3 corners[8] = {
-        Vector3(box.min.x, box.min.y, box.min.z),
-        Vector3(box.max.x, box.min.y, box.min.z),
-        Vector3(box.max.x, box.min.y, box.max.z),
-        Vector3(box.min.x, box.min.y, box.max.z),
-        Vector3(box.min.x, box.max.y, box.min.z),
-        Vector3(box.max.x, box.max.y, box.min.z),
-        Vector3(box.max.x, box.max.y, box.max.z),
-        Vector3(box.min.x, box.max.y, box.max.z)
-    };
-
-    int indices[12][2] = {
-        {0,1}, {1,2}, {2,3}, {3,0}, // Base inferior
-        {4,5}, {5,6}, {6,7}, {7,4}, // Base superior
-        {0,4}, {1,5}, {2,6}, {3,7}  // Bordes verticales
-    };
-
-    // Render de líneas directas en OpenGL
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
-    glColor3f(1.0f, 0.0f, 0.0f); // Rojo
-
+    glColor3f(0.0f, 1.0f, 1.0f); // Cyan
     glBegin(GL_LINES);
-    for (int i = 0; i < 12; ++i) {
-        glVertex3fv(&corners[indices[i][0]].x);
-        glVertex3fv(&corners[indices[i][1]].x);
-    }
-    glEnd();
 
+    // Anillos horizontales en bottom.y y top.y + 4 líneas verticales
+    for (int i = 0; i < segs; ++i) {
+        float a0 = (2.0f * PI * i) / segs;
+        float a1 = (2.0f * PI * (i + 1)) / segs;
+        float x0 = cosf(a0) * cap.radius, z0 = sinf(a0) * cap.radius;
+        float x1 = cosf(a1) * cap.radius, z1 = sinf(a1) * cap.radius;
+
+        // Anillo inferior
+        glVertex3f(cap.bottom.x + x0, cap.bottom.y, cap.bottom.z + z0);
+        glVertex3f(cap.bottom.x + x1, cap.bottom.y, cap.bottom.z + z1);
+
+        // Anillo superior
+        glVertex3f(cap.top.x + x0, cap.top.y, cap.top.z + z0);
+        glVertex3f(cap.top.x + x1, cap.top.y, cap.top.z + z1);
+
+        // 4 pilares verticales cada 90 grados
+        if (i % (segs / 4) == 0) {
+            glVertex3f(cap.bottom.x + x0, cap.bottom.y, cap.bottom.z + z0);
+            glVertex3f(cap.top.x + x0, cap.top.y, cap.top.z + z0);
+        }
+    }
+
+    // Arcos de las semiesferas (planos XY y ZY)
+    for (int i = 0; i < segs / 2; ++i) {
+        float a0 = (PI * i) / (segs / 2);
+        float a1 = (PI * (i + 1)) / (segs / 2);
+
+        // Semiesfera superior (XY y ZY)
+        glVertex3f(cap.top.x + cosf(a0) * cap.radius, cap.top.y + sinf(a0) * cap.radius, cap.top.z);
+        glVertex3f(cap.top.x + cosf(a1) * cap.radius, cap.top.y + sinf(a1) * cap.radius, cap.top.z);
+        glVertex3f(cap.top.x, cap.top.y + sinf(a0) * cap.radius, cap.top.z + cosf(a0) * cap.radius);
+        glVertex3f(cap.top.x, cap.top.y + sinf(a1) * cap.radius, cap.top.z + cosf(a1) * cap.radius);
+
+        // Semiesfera inferior (XY y ZY)
+        glVertex3f(cap.bottom.x + cosf(a0) * cap.radius, cap.bottom.y - sinf(a0) * cap.radius, cap.bottom.z);
+        glVertex3f(cap.bottom.x + cosf(a1) * cap.radius, cap.bottom.y - sinf(a1) * cap.radius, cap.bottom.z);
+        glVertex3f(cap.bottom.x, cap.bottom.y - sinf(a0) * cap.radius, cap.bottom.z + cosf(a0) * cap.radius);
+        glVertex3f(cap.bottom.x, cap.bottom.y - sinf(a1) * cap.radius, cap.bottom.z + cosf(a1) * cap.radius);
+    }
+
+    glEnd();
     glColor3f(1.0f, 1.0f, 1.0f); // Restablecer color base
+
+    int indices[12][2] = {
+        {0,1}, {1,2}, {2,3}, {3,0},
+        {4,5}, {5,6}, {6,7}, {7,4},
+        {0,4}, {1,5}, {2,6}, {3,7}
+    };
 
     if (punch_time > 0.0f) {
         PunchOBB obb = getPunchOBB();
@@ -486,7 +570,49 @@ void Player::render(Camera* camera)
         glEnd();
     }
 
+    if (sword_time > 0.0f) {
+        PunchOBB obb = getSwordOBB();
+
+        Vector3 rx = obb.right * obb.half_extents.x;
+        Vector3 ry = Vector3(0.0f, obb.half_extents.y, 0.0f);
+        Vector3 rz = obb.forward * obb.half_extents.z;
+
+        Vector3 p_corners[8] = {
+            obb.center - rx - ry - rz,
+            obb.center + rx - ry - rz,
+            obb.center + rx - ry + rz,
+            obb.center - rx - ry + rz,
+            obb.center - rx + ry - rz,
+            obb.center + rx + ry - rz,
+            obb.center + rx + ry + rz,
+            obb.center - rx + ry + rz
+        };
+
+        // Azul para distinguirla de la hitbox del puño
+        glColor3f(1.0f, 0.85f, 0.0f);
+
+        glBegin(GL_LINES);
+        for (int i = 0; i < 12; ++i) {
+            glVertex3fv(&p_corners[indices[i][0]].x);
+            glVertex3fv(&p_corners[indices[i][1]].x);
+        }
+        glEnd();
+    }
+
     glColor3f(1.0f, 1.0f, 1.0f);
+}
+
+Capsule Player::getCapsule()
+{
+    Vector3 pos = model.getTranslation();
+    const float radius = 0.5f;
+    const float height = 2.25f;
+
+    Capsule cap;
+    cap.radius = radius;
+    cap.bottom = pos + Vector3(0.0f, radius, 0.0f);          // y + 0.5f
+    cap.top = pos + Vector3(0.0f, height - radius, 0.0f); // y + 1.75f
+    return cap;
 }
 
 bool Player::checkCollision(Entity* map_entity)
@@ -494,7 +620,10 @@ bool Player::checkCollision(Entity* map_entity)
     if (!map_entity || !map_entity->is_collidable) return false;
 
     if (map_entity->collider_type == ColliderType::AABB_BOX) {
-        return testAABBvsAABB(getAABB(), map_entity->getAABB());
+        return testCapsulevsAABB(getCapsule(), map_entity->getAABB());
+    }
+    else if (map_entity->collider_type == ColliderType::CAPSULE) {
+        return testCapsulevsCapsule(getCapsule(), map_entity->getCapsule());
     }
 
     return false;
@@ -517,14 +646,32 @@ void Player::punch(int slot)
         return;
 
     if (weapon_slots[slot] != nullptr) {
+
         if (weapon_slots[slot]->type == Weapon::DOUBLE_JUMPER) {
             if (can_double_jump && dash_time <= 0.0f && knockback_stun_timer <= 0.0f) {
+                updateAnimation(JUMPING);
                 vertical_velocity = DOUBLE_JUMP_SPEED;
                 is_grounded = false;
                 can_double_jump = false;
                 is_jump_held = false;
                 jump_hold_time = MAX_JUMP_HOLD;
             }
+        }
+
+        else if (weapon_slots[slot]->type == Weapon::FIREBALL_WAND) {
+            if (fireball_cooldown <= 0.0f) {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
+
+                Fireball* fireball = new Fireball(spawn_pos, forward, this);
+                World::getInstance()->root->addChild(fireball);
+
+                fireball_cooldown = FIREBALL_COOLDOWN;
+            }
+        }
+
+        else if (weapon_slots[slot]->type == Weapon::SWORD) {
+            swordAttack(slot);
         }
         return;
     }
@@ -538,6 +685,8 @@ void Player::punch(int slot)
     punch_slot = slot;
     punch_time = PUNCH_DURATION;
     punch_hit_entities.clear();
+
+    updateAnimation(PUNCHING);
 }
 
 PunchOBB Player::getPunchOBB()
@@ -556,44 +705,19 @@ PunchOBB Player::getPunchOBB()
     return obb;
 }
 
-bool Player::testOBBvsAABB(const PunchOBB& obb, const AABB& aabb)
+PunchOBB Player::getSwordOBB()
 {
-    float obb_min_y = obb.center.y - obb.half_extents.y;
-    float obb_max_y = obb.center.y + obb.half_extents.y;
-    if (obb_max_y < aabb.min.y || obb_min_y > aabb.max.y)
-        return false;
+    PunchOBB obb;
 
-    float aabb_cx = (aabb.min.x + aabb.max.x) * 0.5f;
-    float aabb_cz = (aabb.min.z + aabb.max.z) * 0.5f;
-    float aabb_hx = (aabb.max.x - aabb.min.x) * 0.5f;
-    float aabb_hz = (aabb.max.z - aabb.min.z) * 0.5f;
+    obb.forward = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+    obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
 
-    float dx = obb.center.x - aabb_cx;
-    float dz = obb.center.z - aabb_cz;
+    obb.half_extents = Vector3(0.4f, 0.5f, 1.7f);
 
-    float axes[4][2] = {
-        { 1.0f, 0.0f },
-        { 0.0f, 1.0f },
-        { obb.right.x, obb.right.z },
-        { obb.forward.x, obb.forward.z }
-    };
+    Vector3 pos = model.getTranslation();
+    obb.center = pos + obb.forward * 1.6f + Vector3(0.0f, 1.1f, 0.0f);
 
-    for (int i = 0; i < 4; ++i) {
-        float ax = axes[i][0];
-        float az = axes[i][1];
-
-        float dist = fabsf(dx * ax + dz * az);
-
-        float r_aabb = aabb_hx * fabsf(ax) + aabb_hz * fabsf(az);
-
-        float r_obb = obb.half_extents.x * fabsf(obb.right.x * ax + obb.right.z * az)
-            + obb.half_extents.z * fabsf(obb.forward.x * ax + obb.forward.z * az);
-
-        if (dist > r_aabb + r_obb)
-            return false;
-    }
-
-    return true;
+    return obb;
 }
 
 void Player::applyKnockback(Vector3 direction)
@@ -659,4 +783,22 @@ void Player::dropWeapon(int slot)
 
     World::getInstance()->root->addChild(weapon);
     weapon->setOnGround(drop_pos, throw_velocity);
+}
+
+void Player::swordAttack(int slot)
+{
+    if (slot < 0 || slot > 1)
+        return;
+
+    if (weapon_slots[slot] == nullptr || weapon_slots[slot]->type != Weapon::SWORD)
+        return;
+
+    if (sword_time > 0.0f || sword_cooldown > 0.0f)
+        return;
+
+    sword_time = SWORD_DURATION;
+    sword_animation_time = SWORD_ANIMATION_DURATION;
+    sword_hit_entities.clear();
+
+    updateAnimation(SWORD);
 }

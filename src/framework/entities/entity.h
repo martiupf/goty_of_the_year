@@ -10,7 +10,14 @@ enum class ColliderType {
 	SPHERE,
 	OBB_BOX,
 	MESH,
+	CAPSULE,
 	NO_COLLISION
+};
+
+struct Capsule {
+	Vector3 bottom;
+	Vector3 top;
+	float radius;
 };
 
 struct AABB {
@@ -51,4 +58,5 @@ public:
 	Matrix44 getGlobalMatrix();
 	float distance(Entity* e);
 	virtual AABB getAABB();
+	virtual Capsule getCapsule();
 };

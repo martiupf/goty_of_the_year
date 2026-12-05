@@ -482,10 +482,12 @@ void Mesh::renderAnimated(unsigned int primitive, Skeleton* skeleton)
 	Shader* shader = Shader::current;
 	std::vector<Matrix44> bone_matrices;
 	assert(bones.size());
+
 	int bones_loc = shader->getUniformLocation("u_bones");
 	if (bones_loc != -1)
 	{
 		skeleton->computeFinalBoneMatrices(bone_matrices, this);
+
 		shader->setUniform("u_bones", bone_matrices);
 	}
 
@@ -1372,7 +1374,6 @@ bool Mesh::loadOBJ(const char* filename)
 
 bool Mesh::loadMESH(const char* filename)
 {
-	std::cout << "\n>>> ESTOY EJECUTANDO EL NUEVO loadMESH <<<\n";
 	struct stat stbuffer;
 
 	FILE* f = fopen(filename, "rb");
@@ -1442,15 +1443,7 @@ bool Mesh::loadMESH(const char* filename)
 		else
 			pos = fetchEndLine(pos);
 	}
-	std::cout << "\n>>> FINAL DE loadMESH <<<"
-		<< "\nVertices: " << vertices.size()
-		<< "\nNormals: " << normals.size()
-		<< "\nUVs: " << uvs.size()
-		<< "\nColors: " << colors.size()
-		<< "\nBones: " << bones.size()
-		<< "\nWeights: " << weights.size()
-		<< "\nIndices: " << indices.size()
-		<< std::endl;
+
 	delete[] data;
 
 	updateBoundingBox();

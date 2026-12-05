@@ -5,6 +5,14 @@
 #include "weapon.h"
 #include "framework/animation.h"
 
+enum AnimationState {
+	IDLE,
+	RUNNING,
+	JUMPING,
+	PUNCHING,
+	SWORD
+};
+
 struct PunchOBB {
 	Vector3 center;
 	Vector3 half_extents;
@@ -22,6 +30,7 @@ public:
 
 	Mesh* mesh;
 	Animator animator;
+	AnimationState current_animation;
 
 	float max_hp = 100.0f;
 	float current_hp = 100.0f;
@@ -31,10 +40,20 @@ public:
 
 	float punch_time = 0.0f;
 	float punch_cooldown = 0.0f;
+	float fireball_cooldown = 0.0f;
 	const float PUNCH_DURATION = 0.4f;
 	const float PUNCH_RECOVERY = 0.5f;
 	const float PUNCH_DAMAGE = 10.0f;
+	const float FIREBALL_COOLDOWN = 0.5f;
 	static constexpr float DEADZONE_Y = -20.0f;
+
+	float sword_time = 0.0f;
+	float sword_cooldown = 0.0f;
+	float sword_animation_time = 0.0f;
+	const float SWORD_ANIMATION_DURATION = 0.8f;
+	const float SWORD_DURATION = 0.35f;
+	const float SWORD_RECOVERY = 0.45f;
+	const float SWORD_DAMAGE = 20.0f;
 
 	const float MAX_JUMP_HOLD = 0.22f;
 	const float JUMP_SPEED = 13.0f;
@@ -42,6 +61,7 @@ public:
 	const float JUMP_RELEASE_SPEED = 4.0f;
 	const float MAX_FALL_SPEED = -24.0f;
 
+	
 	void takeDamage(float amount);
 
 	float current_yaw = 0.0f;
@@ -65,6 +85,7 @@ public:
 	void punch(int slot = 0);
 	void applyKnockback(Vector3 direction);
 	std::vector<Entity*> punch_hit_entities;
+	std::vector<Entity*> sword_hit_entities;
 
 	float dash_time = 0.0f;
 	bool can_jump_after_dash = false;
@@ -89,8 +110,12 @@ public:
 	//Returns AABB translated to the world
 	bool checkCollision(Entity* map_entity);
 
+
+	Capsule getCapsule() override;
 	PunchOBB getPunchOBB();
-	bool testOBBvsAABB(const PunchOBB& obb, const AABB& aabb);
+	PunchOBB getSwordOBB();
+
+	void swordAttack(int slot);
 
 	Weapon* weapon_slots[2] = { nullptr, nullptr };
 	int punch_slot = 0;
@@ -98,4 +123,6 @@ public:
 	bool pickWeapon(Weapon* weapon, int slot);
 	void dropWeapon(int slot);
 	void attack();
+
+	void updateAnimation(AnimationState new_state);
 };

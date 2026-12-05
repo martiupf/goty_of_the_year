@@ -8,7 +8,9 @@ class Weapon : public Entity {
 public:
 
     enum WeaponType {
-        DOUBLE_JUMPER
+        DOUBLE_JUMPER,
+        SWORD,
+        FIREBALL_WAND
     };
 
     enum WeaponState {
@@ -16,12 +18,14 @@ public:
         EQUIPPED
     };
 
+    Texture* hud_icon = nullptr;
+
     WeaponType type;
     WeaponState state = ON_GROUND;
     EntityMesh* visual = nullptr;
     Vector3 velocity = Vector3(0.0f, 0.0f, 0.0f);
 
-    Weapon(WeaponType type, Mesh* mesh);
+    Weapon(WeaponType type);
 
 
     void setOnGround(Vector3 position, Vector3 initial_velocity = Vector3(0.0f, 0.0f, 0.0f));

@@ -3,18 +3,50 @@
 #include "player.h"
 #include "collider.h"
 
-Weapon::Weapon(WeaponType type, Mesh* mesh)
+Weapon::Weapon(WeaponType type)
     : type(type)
 {
+    Mesh* mesh = nullptr;
+
+    switch (type)
+    {
+    case DOUBLE_JUMPER:
+        hud_icon = Texture::Get("data/textures/gravity_coil.png");
+        mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
+        break;
+
+    case FIREBALL_WAND:
+        hud_icon = Texture::Get("data/weapons/wand.png");
+        mesh = Mesh::Get("data/weapons/wand.obj");
+        break;
+
+    case SWORD:
+        hud_icon = Texture::Get("data/textures/katana.png");
+        mesh = Mesh::Get("data/katana/textures/katana.obj");
+        break;
+    }
 
     if (mesh) {
         local_aabb.min = mesh->box.center - mesh->box.halfsize;
         local_aabb.max = mesh->box.center + mesh->box.halfsize;
     }
+
     Material material;
 
     visual = new EntityMesh(mesh, material);
     visual->is_collidable = false;
+
+    float weapon_scale = 1.0f;
+
+    if (type == SWORD)
+        weapon_scale = 3.0f;
+
+    visual->model.scale(weapon_scale);
+
+    if (mesh) {
+        local_aabb.min = local_aabb.min * weapon_scale;
+        local_aabb.max = local_aabb.max * weapon_scale;
+    }
 
     addChild(visual);
 }
