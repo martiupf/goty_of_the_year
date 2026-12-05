@@ -166,6 +166,7 @@ void Game::initBattle() {
 	Mesh* jumper_mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
 
 	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER, jumper_mesh);
+	double_jumper->visual->material.shader = Shader::Get("data/shaders/basic_no_uv_flip.vs", "data/shaders/light.fs");
 	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
 
 	world->root->addChild(double_jumper);
