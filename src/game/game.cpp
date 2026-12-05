@@ -124,8 +124,8 @@ void checkBoneMap(Animation* animation)
 }
 
 void Game::initTitle() {
-	title_background = Texture::Get("data/textures/title_background2.jpg");
-	title = Texture::Get("data/textures/title.jpg");
+	title_background = Texture::Get("data/textures/title_background2.png");
+	title = Texture::Get("data/textures/title3.png");
 	start_button = new Button(300, 500, 200, 80, Texture::Get("data/textures/play_button.png") );
 }
 
@@ -524,7 +524,7 @@ void Game::render(void)
 		glUseProgram(0);
 
 		renderTexture(title_background, 0, 0, window_width, window_height);
-		renderTexture(title, window_width / 2.0f - 250, 70, 500, 150);
+		renderTexture(title, window_width / 2.0f - 300, 70, 600, 150);
 
 		start_button->render();
 
