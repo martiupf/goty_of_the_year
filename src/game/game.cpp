@@ -192,7 +192,8 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 3: FBOs y light_camera preparados" << std::endl;
 
-	loadMap("data/testing_map.scene");
+	if (!loadMap("data/maps/space arena/arena_circular.scene"))
+		return;
 
 	std::cout << "BATTLE 4: mapa cargado" << std::endl;
 
@@ -234,7 +235,6 @@ void Game::initBattle() {
 
 
 	Mesh::Get("data/extra_models/fireball.obj");
-	Texture::Get("data/extra_models/Shading_emissive.png");
 
 	Weapon* katana = new Weapon(Weapon::SWORD);
 	katana->setOnGround(Vector3(3.0f, 3.0f, 3.0f));
@@ -697,6 +697,13 @@ void Game::onKeyDown(SDL_KeyboardEvent event)
 	{
 	case SDLK_ESCAPE: must_exit = true; break;
 	case SDLK_F1: Shader::ReloadAll(); break;
+	case SDLK_F4:
+		if (!event.repeat) {
+			Entity::show_collision_debug = !Entity::show_collision_debug;
+			std::cout << "Colisiones "
+				<< (Entity::show_collision_debug ? "visibles" : "ocultas") << std::endl;
+		}
+		break;
 	case SDLK_F2:
 		if (camera_mode == FREE_CAMERA) {
 			camera_mode = THIRD_PERSON;

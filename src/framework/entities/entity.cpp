@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+bool Entity::show_collision_debug = false;
+
 void Entity::render(Camera* camera)
 {
 	for (int i = 0; i < children.size(); ++i) {
@@ -78,4 +80,22 @@ Capsule Entity::getCapsule()
 {
 	Vector3 pos = getGlobalMatrix().getTranslation();
 	return { pos, pos, 0.5f };
+}
+
+Cylinder Entity::getCylinder()
+{
+	Matrix44 global_matrix = getGlobalMatrix();
+	Cylinder cylinder = local_cylinder;
+	cylinder.center = global_matrix * local_cylinder.center;
+
+	float horizontal_scale = std::max(
+		static_cast<float>(global_matrix.rightVector().length()),
+		static_cast<float>(global_matrix.frontVector().length()));
+	float vertical_scale = static_cast<float>(global_matrix.topVector().length());
+	cylinder.radius *= horizontal_scale;
+
+	float half_height = (local_cylinder.max_y - local_cylinder.min_y) * 0.5f * vertical_scale;
+	cylinder.min_y = cylinder.center.y - half_height;
+	cylinder.max_y = cylinder.center.y + half_height;
+	return cylinder;
 }

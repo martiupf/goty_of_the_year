@@ -97,6 +97,8 @@ void Weapon::update(float delta_time)
 
             if (map_entity->collider_type == ColliderType::AABB_BOX && testAABBvsAABB(my_aabb, map_entity->getAABB()))
                 return true;
+            if (map_entity->collider_type == ColliderType::CYLINDER && testAABBvsCylinder(my_aabb, map_entity->getCylinder()))
+                return true;
         }
         return false;
         };
@@ -153,7 +155,7 @@ void Weapon::render(Camera* camera)
 
     Entity::render(camera);
 
-    if (World::instance && World::instance->is_shadow_pass)
+    if (!Entity::show_collision_debug || (World::instance && World::instance->is_shadow_pass))
         return;
 
     AABB box = getAABB();

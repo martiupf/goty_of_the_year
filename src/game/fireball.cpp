@@ -71,6 +71,14 @@ void Fireball::update(float delta_time)
                 return;
             }
         }
+        else if (map_entity->is_collidable && map_entity->collider_type == ColliderType::CYLINDER) {
+            if (testAABBvsCylinder(my_aabb, map_entity->getCylinder())) {
+                if (parent) {
+                    parent->removeChild(this);
+                }
+                return;
+            }
+        }
     }
 
     Entity::update(delta_time);
@@ -80,7 +88,7 @@ void Fireball::render(Camera* camera)
 {
     Entity::render(camera);
 
-    if (World::instance && World::instance->is_shadow_pass)
+    if (!Entity::show_collision_debug || (World::instance && World::instance->is_shadow_pass))
         return;
 
     AABB box = getAABB();

@@ -65,9 +65,9 @@ void Player::update(float delta_time)
         float dash_speed = DASH_METERS / DASH_DURATION;
         Vector3 movement = dash_dir * dash_speed * delta_time;
 
-        // Colisión eje X (no se anula knockback_vel.x para conservar el impulso al rebasar la esquina)
+        // ColisiÃ³n eje X
         Vector3 pos = model.getTranslation();
-        model.setTranslation(pos + Vector3(kb_move.x, 0.0f, 0.0f));
+        model.setTranslation(pos + Vector3(movement.x, 0.0f, 0.0f));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
@@ -75,9 +75,9 @@ void Player::update(float delta_time)
             }
         }
 
-        // Colisión eje Z (no se anula knockback_vel.z para conservar el impulso al rebasar la esquina)
+        // ColisiÃ³n eje Z
         pos = model.getTranslation();
-        model.setTranslation(pos + Vector3(0.0f, 0.0f, kb_move.z));
+        model.setTranslation(pos + Vector3(0.0f, 0.0f, movement.z));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
@@ -447,6 +447,9 @@ void Player::applyGravity(float delta_time)
 void Player::render(Camera* camera)
 {
     Entity::render(camera);
+    if (!Entity::show_collision_debug || (World::instance && World::instance->is_shadow_pass))
+        return;
+
     // Dibujar la cápsula de colisión en cyan
     Capsule cap = getCapsule();
     const int segs = 16;
@@ -585,6 +588,9 @@ bool Player::checkCollision(Entity* map_entity)
     }
     else if (map_entity->collider_type == ColliderType::CAPSULE) {
         return testCapsulevsCapsule(getCapsule(), map_entity->getCapsule());
+    }
+    else if (map_entity->collider_type == ColliderType::CYLINDER) {
+        return testCapsulevsCylinder(getCapsule(), map_entity->getCylinder());
     }
 
     return false;

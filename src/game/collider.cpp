@@ -11,6 +11,18 @@ bool testAABBvsAABB(const AABB& a, const AABB& b)
         (a.min.z < b.max.z && a.max.z > b.min.z);
 }
 
+bool testAABBvsCylinder(const AABB& aabb, const Cylinder& cylinder)
+{
+    if (aabb.max.y < cylinder.min_y || aabb.min.y > cylinder.max_y)
+        return false;
+
+    float closest_x = std::max(aabb.min.x, std::min(cylinder.center.x, aabb.max.x));
+    float closest_z = std::max(aabb.min.z, std::min(cylinder.center.z, aabb.max.z));
+    float dx = cylinder.center.x - closest_x;
+    float dz = cylinder.center.z - closest_z;
+    return dx * dx + dz * dz <= cylinder.radius * cylinder.radius;
+}
+
 bool testCapsulevsAABB(const Capsule& cap, const AABB& aabb)
 {
     float closest_seg_y;
@@ -107,4 +119,20 @@ bool testCapsulevsCapsule(const Capsule& a, const Capsule& b)
     float r_sum = a.radius + b.radius;
 
     return (dx * dx + dy * dy + dz * dz) < (r_sum * r_sum);
+}
+
+bool testCapsulevsCylinder(const Capsule& capsule, const Cylinder& cylinder)
+{
+    float vertical_gap = 0.0f;
+    if (capsule.top.y < cylinder.min_y)
+        vertical_gap = cylinder.min_y - capsule.top.y;
+    else if (capsule.bottom.y > cylinder.max_y)
+        vertical_gap = capsule.bottom.y - cylinder.max_y;
+
+    float dx = capsule.bottom.x - cylinder.center.x;
+    float dz = capsule.bottom.z - cylinder.center.z;
+    float horizontal_gap = std::max(std::sqrt(dx * dx + dz * dz) - cylinder.radius, 0.0f);
+
+    return horizontal_gap * horizontal_gap + vertical_gap * vertical_gap
+        < capsule.radius * capsule.radius;
 }
