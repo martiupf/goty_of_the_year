@@ -124,7 +124,9 @@ void checkBoneMap(Animation* animation)
 }
 
 void Game::initTitle() {
-	start_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png") );
+	title_background = Texture::Get("data/textures/title_background2.jpg");
+	title = Texture::Get("data/textures/title.jpg");
+	start_button = new Button(300, 500, 200, 80, Texture::Get("data/textures/play_button.png") );
 }
 
 void Game::initBattle() {
@@ -138,6 +140,7 @@ void Game::initBattle() {
 		"data/mario/punch.skanim",
 		"data/mario/sword.skanim"
 	};
+
 	for (const char* animation_path : combat_animations) {
 		if (!Animation::Get(animation_path)) {
 			std::cerr << "[ERROR] Failed to preload combat animation: "
@@ -441,6 +444,31 @@ void Game::renderShadowMap(void)
 	world->is_shadow_pass = false;
 }
 
+void Game::renderTexture(Texture* texture, float x, float y, float width, float height)
+{
+	if (!texture)
+		return;
+
+	glEnable(GL_TEXTURE_2D);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	texture->bind();
+	glColor4f(1, 1, 1, 1);
+
+	glBegin(GL_QUADS);
+	glTexCoord2f(0, 0); glVertex2f(x, y);
+	glTexCoord2f(1, 0); glVertex2f(x + width, y);
+	glTexCoord2f(1, 1); glVertex2f(x + width, y + height);
+	glTexCoord2f(0, 1); glVertex2f(x, y + height);
+	glEnd();
+
+	texture->unbind();
+
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_BLEND);
+}
+
 void Game::renderScene(Camera* camera)
 {
 	camera->enable();
@@ -494,6 +522,9 @@ void Game::render(void)
 		glDisable(GL_CULL_FACE);
 		glDisable(GL_DEPTH_TEST);
 		glUseProgram(0);
+
+		renderTexture(title_background, 0, 0, window_width, window_height);
+		renderTexture(title, window_width / 2.0f - 250, 70, 500, 150);
 
 		start_button->render();
 

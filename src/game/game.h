@@ -80,8 +80,12 @@ public:
 	Vector3 shadow_box_max = Vector3(35.0f, 35.0f, 35.0f);
 	bool mouse_locked; //tells if the mouse is locked (not seen)
 
-	// buttons
+	// title screen
+	Texture* title;
+	Texture* title_background;
 	Button* start_button;
+	Button* tutorial_button;
+
 	Button* replay_button;
 	Button* return_title_button;
 
@@ -92,6 +96,7 @@ public:
 	void renderShadowMap(void);
 	void renderScene(Camera* camera);
 	void renderHUD();
+	void renderTexture(Texture* texture, float x, float y, float width, float height);
 	void update( double dt );
 
 	//game_state flow
