@@ -11,6 +11,7 @@ enum class ColliderType {
 	OBB_BOX,
 	MESH,
 	CAPSULE,
+	CYLINDER,
 	NO_COLLISION
 };
 
@@ -25,9 +26,17 @@ struct AABB {
 	Vector3 max;
 };
 
+struct Cylinder {
+	Vector3 center = Vector3(0.0f, 0.0f, 0.0f);
+	float radius = 0.0f;
+	float min_y = 0.0f;
+	float max_y = 0.0f;
+};
+
 class Entity {
 
 public:
+	static bool show_collision_debug;
 
 	Entity() {}; 			// Constructor
 	virtual ~Entity() {
@@ -40,6 +49,7 @@ public:
 	std::string name;
 	ColliderType collider_type = ColliderType::NO_COLLISION;
 	AABB local_aabb;
+	Cylinder local_cylinder;
 	bool is_collidable = false;
 	Matrix44 model;
 
@@ -59,4 +69,5 @@ public:
 	float distance(Entity* e);
 	virtual AABB getAABB();
 	virtual Capsule getCapsule();
+	virtual Cylinder getCylinder();
 };

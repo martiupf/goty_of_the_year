@@ -11,6 +11,7 @@
 #include <cctype>
 #include <iostream>
 #include <cstdlib>
+#include <filesystem>
 
 bool SceneParser::parse(const char* filename, Entity* root)
 {
@@ -30,6 +31,7 @@ bool SceneParser::parse(const char* filename, Entity* root)
     std::string scene_info;
     std::string mesh_name;
     std::string model_data;
+    const std::filesystem::path scene_directory = std::filesystem::path(filename).parent_path();
 
     file >> scene_info;
     file >> scene_info;
@@ -61,9 +63,10 @@ bool SceneParser::parse(const char* filename, Entity* root)
     }
 
     // Crear las entidades.
+    bool mesh_load_failed = false;
     for (auto data : meshes_to_load)
     {
-        mesh_name = "data/" + data.first;
+        mesh_name = (scene_directory / data.first).string();
 
         sRenderData& render_data = data.second;
 
@@ -81,6 +84,7 @@ bool SceneParser::parse(const char* filename, Entity* root)
         if (!mesh) {
             std::cerr << "Error loading mesh: "
                 << mesh_name << std::endl;
+            mesh_load_failed = true;
             continue;
         }
 
@@ -92,9 +96,8 @@ bool SceneParser::parse(const char* filename, Entity* root)
         // Guardar el nombre original.
         new_entity->name = data.first;
 
-        // Convertir el nombre a minúsculas.
+        // Convertir el nombre a minúsculas y extraer el nombre base del archivo (sin carpetas)
         std::string name_lower = data.first;
-
         std::transform(
             name_lower.begin(),
             name_lower.end(),
@@ -103,6 +106,11 @@ bool SceneParser::parse(const char* filename, Entity* root)
                 return (char)std::tolower(c);
             }
         );
+
+        size_t last_slash = name_lower.find_last_of("/\\");
+        std::string base_name = (last_slash != std::string::npos)
+            ? name_lower.substr(last_slash + 1)
+            : name_lower;
 
         // Detectar objetos colisionables.
         if (name_lower.find("aabb") != std::string::npos)
@@ -126,6 +134,19 @@ bool SceneParser::parse(const char* filename, Entity* root)
             new_entity->local_aabb.min = Vector3(b_min.x * scale.x, b_min.y * scale.y, b_min.z * scale.z);
             new_entity->local_aabb.max = Vector3(b_max.x * scale.x, b_max.y * scale.y, b_max.z * scale.z);
         }
+        else if (base_name.rfind("cyl", 0) == 0)
+        {
+            new_entity->is_collidable = true;
+            new_entity->collider_type = ColliderType::CYLINDER;
+
+            Vector3 b_min = mesh->box.center - mesh->box.halfsize;
+            Vector3 b_max = mesh->box.center + mesh->box.halfsize;
+
+            new_entity->local_cylinder.center = mesh->box.center;
+            new_entity->local_cylinder.radius = std::max(mesh->box.halfsize.x, mesh->box.halfsize.z);
+            new_entity->local_cylinder.min_y = b_min.y;
+            new_entity->local_cylinder.max_y = b_max.y;
+        }
         else
         {
             new_entity->is_collidable = false;
@@ -146,6 +167,11 @@ bool SceneParser::parse(const char* filename, Entity* root)
 
         // Añadir la entidad al escenario.
         root->addChild(new_entity);
+    }
+
+    if (mesh_load_failed) {
+        std::cerr << "Scene [ERROR] One or more meshes could not be loaded" << std::endl;
+        return false;
     }
 
     std::cout << "Scene [OK] Meshes added: "

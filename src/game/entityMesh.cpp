@@ -192,7 +192,7 @@ void EntityMesh::render(Camera* camera) {
     Entity::render(camera);
 
     // Dibujar AABB si la entidad tiene colision
-    if (!shadow_pass && is_collidable && collider_type == ColliderType::AABB_BOX)
+    if (Entity::show_collision_debug && !shadow_pass && is_collidable && collider_type == ColliderType::AABB_BOX)
     {
         AABB box = getAABB();
 
@@ -231,6 +231,82 @@ void EntityMesh::render(Camera* camera) {
 
         glEnable(GL_DEPTH_TEST);
         glColor3f(1.0f, 1.0f, 1.0f);
+    }
+    else if (Entity::show_collision_debug && !shadow_pass && is_collidable && collider_type == ColliderType::CYLINDER)
+    {
+        Cylinder cyl = getCylinder();
+        const int segs = 512;
+
+        glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT);
+        glDisable(GL_LIGHTING);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_DEPTH_TEST);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        glColor4f(0.0f, 1.0f, 0.0f, 0.16f);
+        glBegin(GL_TRIANGLE_STRIP);
+        for (int i = 0; i <= segs; ++i)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            float x = cosf(angle) * cyl.radius;
+            float z = sinf(angle) * cyl.radius;
+            glVertex3f(cyl.center.x + x, cyl.min_y, cyl.center.z + z);
+            glVertex3f(cyl.center.x + x, cyl.max_y, cyl.center.z + z);
+        }
+        glEnd();
+
+        glBegin(GL_TRIANGLE_FAN);
+        glVertex3f(cyl.center.x, cyl.max_y, cyl.center.z);
+        for (int i = 0; i <= segs; ++i)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            glVertex3f(cyl.center.x + cosf(angle) * cyl.radius, cyl.max_y,
+                cyl.center.z + sinf(angle) * cyl.radius);
+        }
+        glEnd();
+
+        glBegin(GL_TRIANGLE_FAN);
+        glVertex3f(cyl.center.x, cyl.min_y, cyl.center.z);
+        for (int i = segs; i >= 0; --i)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            glVertex3f(cyl.center.x + cosf(angle) * cyl.radius, cyl.min_y,
+                cyl.center.z + sinf(angle) * cyl.radius);
+        }
+        glEnd();
+
+        glColor4f(0.0f, 1.0f, 0.0f, 0.9f);
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < segs; ++i)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            glVertex3f(cyl.center.x + cosf(angle) * cyl.radius, cyl.max_y,
+                cyl.center.z + sinf(angle) * cyl.radius);
+        }
+        glEnd();
+
+        glBegin(GL_LINE_LOOP);
+        for (int i = 0; i < segs; ++i)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            glVertex3f(cyl.center.x + cosf(angle) * cyl.radius, cyl.min_y,
+                cyl.center.z + sinf(angle) * cyl.radius);
+        }
+        glEnd();
+
+        glBegin(GL_LINES);
+        for (int i = 0; i < segs; i += segs / 4)
+        {
+            float angle = (2.0f * PI * i) / segs;
+            float x = cosf(angle) * cyl.radius;
+            float z = sinf(angle) * cyl.radius;
+            glVertex3f(cyl.center.x + x, cyl.min_y, cyl.center.z + z);
+            glVertex3f(cyl.center.x + x, cyl.max_y, cyl.center.z + z);
+        }
+        glEnd();
+
+        glPopAttrib();
     }
 }
 
