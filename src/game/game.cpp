@@ -1,5 +1,6 @@
 #include "game.h"
 #include "scene_parser/scene_parser.h"
+#include "framework/animation.h"
 #include <cmath>
 #include <map>
 #include <tuple>
@@ -129,6 +130,34 @@ void Game::initTitle() {
 void Game::initBattle() {
 
 	std::cout << "BATTLE 1: entrando en initBattle" << std::endl;
+
+	const char* combat_animations[] = {
+		"data/mario/idle.skanim",
+		"data/mario/running.skanim",
+		"data/mario/jump.skanim",
+		"data/mario/punch.skanim",
+		"data/mario/sword.skanim"
+	};
+	for (const char* animation_path : combat_animations) {
+		if (!Animation::Get(animation_path)) {
+			std::cerr << "[ERROR] Failed to preload combat animation: "
+				<< animation_path << std::endl;
+			return;
+		}
+	}
+
+	const std::pair<const char*, const char*> combat_shaders[] = {
+		{ "data/shaders/basic.vs", "data/shaders/light.fs" },
+		{ "data/shaders/basic.vs", "data/shaders/texture.fs" },
+		{ "data/shaders/animated.vs", "data/shaders/light.fs" }
+	};
+	for (const auto& shader_files : combat_shaders) {
+		if (!Shader::Get(shader_files.first, shader_files.second)) {
+			std::cerr << "[ERROR] Failed to preload combat shader: "
+				<< shader_files.first << ", " << shader_files.second << std::endl;
+			return;
+		}
+	}
 
 	float half_aspect = ((window_width - LINE_WIDTH) * 0.5f) / (float)window_height;
 
