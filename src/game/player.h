@@ -32,10 +32,7 @@ public:
 	Animator animator;
 	AnimationState current_animation;
 
-	float max_hp = 100.0f;
-	float current_hp = 100.0f;
-	float ghost_hp = 100.0f;
-	float ghost_delay = 0.0f;
+	float impulse_factor = 0.0f;
 	float flash_timer = 0.0f;
 
 	float punch_time = 0.0f;
@@ -109,6 +106,7 @@ public:
 	void render(Camera* camera);
 	//Returns AABB translated to the world
 	bool checkCollision(Entity* map_entity);
+	bool tryMoveAxis(Vector3 delta_move, float step_height = 0.35f);
 
 
 	Capsule getCapsule() override;

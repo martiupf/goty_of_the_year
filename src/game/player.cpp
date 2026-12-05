@@ -43,20 +43,8 @@ void Player::update(float delta_time)
         if (knockback_stun_timer < 0.0f)
             knockback_stun_timer = 0.0f;
     }
-    if (current_hp > 0.0f && model.getTranslation().y <= DEADZONE_Y) {
-        takeDamage(current_hp);
-    }
     if (flash_timer > 0.0f)
         flash_timer -= delta_time;
-
-    if (ghost_delay > 0.0f) {
-        ghost_delay -= delta_time;
-    }
-    else if (ghost_hp > current_hp) {
-        ghost_hp += (current_hp - ghost_hp) * 6.0f * delta_time;
-        if (ghost_hp - current_hp < 0.1f)
-            ghost_hp = current_hp;
-    }
 
     if (is_grounded && dash_time <= 0.0f) {
         can_dash = true;
@@ -77,9 +65,9 @@ void Player::update(float delta_time)
         float dash_speed = DASH_METERS / DASH_DURATION;
         Vector3 movement = dash_dir * dash_speed * delta_time;
 
-        // Colisión eje X
+        // Colisión eje X (no se anula knockback_vel.x para conservar el impulso al rebasar la esquina)
         Vector3 pos = model.getTranslation();
-        model.setTranslation(pos + Vector3(movement.x, 0.0f, 0.0f));
+        model.setTranslation(pos + Vector3(kb_move.x, 0.0f, 0.0f));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
@@ -87,9 +75,9 @@ void Player::update(float delta_time)
             }
         }
 
-        // Colisión eje Z
+        // Colisión eje Z (no se anula knockback_vel.z para conservar el impulso al rebasar la esquina)
         pos = model.getTranslation();
-        model.setTranslation(pos + Vector3(0.0f, 0.0f, movement.z));
+        model.setTranslation(pos + Vector3(0.0f, 0.0f, kb_move.z));
         for (Entity* map_entity : World::getInstance()->root->children) {
             if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity)) {
                 model.setTranslation(pos);
@@ -305,41 +293,14 @@ void Player::move(Vector3 direction, float delta_time) {
 
     Vector3 movement = direction * velocity * delta_time;
 
+    // Solo permitimos subir el borde si no estamos cayendo muy rápido o subiendo un salto fuerte
+    float allowed_step = (vertical_velocity <= 2.0f) ? 0.35f : 0.0f;
+
     // eje X
-    Vector3 position = model.getTranslation();
-    model.setTranslation(position + Vector3(movement.x, 0.0f, 0.0f));
-    bool collision_x = false;
-
-    for (Entity* map_entity : World::getInstance()->root->children) {
-        if (map_entity == this || !map_entity->is_collidable)
-            continue;
-
-        if (checkCollision(map_entity)) {
-            collision_x = true;
-            break;
-        }
-    }
-
-    if (collision_x)
-        model.setTranslation(position);
+    tryMoveAxis(Vector3(movement.x, 0.0f, 0.0f), allowed_step);
 
     // eje Z
-    position = model.getTranslation();
-    model.setTranslation(position + Vector3(0.0f, 0.0f, movement.z));
-    bool collision_z = false;
-
-    for (Entity* map_entity : World::getInstance()->root->children) {
-        if (map_entity == this || !map_entity->is_collidable)
-            continue;
-
-        if (checkCollision(map_entity)) {
-            collision_z = true;
-            break;
-        }
-    }
-
-    if (collision_z)
-        model.setTranslation(position);
+    tryMoveAxis(Vector3(0.0f, 0.0f, movement.z), allowed_step);
 
     //interpolacion del giro
     if (punch_time <= 0.0f && sword_animation_time <= 0.0f) {
@@ -629,15 +590,59 @@ bool Player::checkCollision(Entity* map_entity)
     return false;
 }
 
+bool Player::tryMoveAxis(Vector3 delta_move, float step_height)
+{
+    auto collidesAny = [this]() -> bool {
+        for (Entity* map_entity : World::getInstance()->root->children) {
+            if (map_entity != this && map_entity->is_collidable && checkCollision(map_entity))
+                return true;
+        }
+        return false;
+        };
+
+    Vector3 start_pos = model.getTranslation();
+    model.setTranslation(start_pos + delta_move);
+
+    // 1. Camino libre sin necesidad de subir nada
+    if (!collidesAny())
+        return true;
+
+    // 2. Si choca contra un filo bajo (semiesfera inferior en borde de plataforma), probar step-up
+    if (step_height > 0.0f) {
+        // Primero comprobar que no tengamos un techo justo encima
+        model.setTranslation(start_pos + Vector3(0.0f, step_height, 0.0f));
+        if (!collidesAny()) {
+            // Intentar avanzar horizontalmente a esa altura elevada
+            model.setTranslation(start_pos + delta_move + Vector3(0.0f, step_height, 0.0f));
+            if (!collidesAny()) {
+                // Bajar suavemente hasta apoyar sobre el borde (búsqueda binaria de 5 pasos)
+                float low = 0.0f;
+                float high = step_height;
+                for (int i = 0; i < 5; ++i) {
+                    float mid = (low + high) * 0.5f;
+                    model.setTranslation(start_pos + delta_move + Vector3(0.0f, mid, 0.0f));
+                    if (collidesAny())
+                        low = mid;
+                    else
+                        high = mid;
+                }
+                model.setTranslation(start_pos + delta_move + Vector3(0.0f, high, 0.0f));
+                if (vertical_velocity < 0.0f) vertical_velocity = 0.0f;
+                is_grounded = true;
+                return true;
+            }
+        }
+    }
+
+    // 3. Es una pared real: cancelar desplazamiento
+    model.setTranslation(start_pos);
+    return false;
+}
+
 void Player::takeDamage(float amount)
 {
-    if (current_hp <= 0.0f) return;
-
-    current_hp -= amount;
-    if (current_hp < 0.0f) current_hp = 0.0f;
-
-    ghost_delay = 0.45f; // Espera 0.45s antes de bajar la barra secundaria
-    flash_timer = 0.12f; // Destello y vibración al recibir el golpe
+    impulse_factor += amount;
+    flash_timer = 0.15f;
 }
 
 void Player::punch(int slot)
@@ -722,17 +727,16 @@ PunchOBB Player::getSwordOBB()
 
 void Player::applyKnockback(Vector3 direction)
 {
-    float missing_hp_ratio = 1.0f - (current_hp / max_hp);
-    if (missing_hp_ratio < 0.0f) missing_hp_ratio = 0.0f;
-    if (missing_hp_ratio > 1.0f) missing_hp_ratio = 1.0f;
+    // A 100.0f de impulse_factor alcanza la fuerza antigua de 0 HP, y sigue escalando sin techo estilo Smash
+    float impulse_ratio = std::max(0.0f, impulse_factor / 100.0f);
 
-    float min_horizontal = 25.0f;
-    float max_horizontal = 100.0f;
-    float min_vertical = 4.0f;
-    float max_vertical = 10.0f;
+    float base_horizontal = 25.0f;
+    float bonus_horizontal = 75.0f;
+    float base_vertical = 4.0f;
+    float bonus_vertical = 6.0f;
 
-    float horizontal_force = min_horizontal + (max_horizontal - min_horizontal) * missing_hp_ratio;
-    float vertical_force = min_vertical + (max_vertical - min_vertical) * missing_hp_ratio;
+    float horizontal_force = base_horizontal + bonus_horizontal * impulse_ratio;
+    float vertical_force = base_vertical + bonus_vertical * impulse_ratio;
 
     direction.y = 0.0f;
     if (direction.length() > 0.001f) {
@@ -747,7 +751,7 @@ void Player::applyKnockback(Vector3 direction)
     is_jump_held = false;
     jump_hold_time = MAX_JUMP_HOLD;
     dash_time = 0.0f;
-    knockback_stun_timer = 0.2f + 0.25f * missing_hp_ratio;
+    knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
 }
 
 bool Player::pickWeapon(Weapon* weapon, int slot)

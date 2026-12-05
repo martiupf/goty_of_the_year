@@ -819,10 +819,10 @@ void Game::setMouseLocked(bool must_lock)
 }
 
 void Game::checkVictory() {
-	if (player1->current_hp <= 0) {
+	if (player1->model.getTranslation().y <= Player::DEADZONE_Y) {
 		winner = PLAYER_2;
 	}
-	else if (player2->current_hp <= 0) {
+	else if (player2->model.getTranslation().y <= Player::DEADZONE_Y) {
 		winner = PLAYER_1;
 	}
 	else {
@@ -915,74 +915,6 @@ void Game::drawClippedBar(float x, float y, float full_w, float h, float clip_w,
 	glEnd();
 }
 
-void Game::renderHealthBar(Player* player, float x, float y, float width, float height, bool mirror)
-{
-	if (!player) return;
-
-	// Mantiene el efecto de vibración al recibir daño
-	if (player->flash_timer > 0.0f) {
-		x += sinf(player->flash_timer * 90.0f) * 2.0f;
-	}
-
-	float hp_ratio = std::max(0.0f, std::min(1.0f, player->current_hp / player->max_hp));
-	float ghost_ratio = std::max(0.0f, std::min(1.0f, player->ghost_hp / player->max_hp));
-
-	// Capa 1: Sombra paralela
-	drawClippedBar(x, y + (height * 0.12f), width, height, width,
-		0.0f, 0.0f, 0.0f,
-		0.0f, 0.0f, 0.0f,
-		0.28f, mirror);
-
-	// Capa 2: Fondo vacío oscuro (contrasta con la vida, el flash y la barra fantasma)
-	float bg_rl = 0.18f, bg_gl = 0.04f, bg_bl = 0.04f;
-	float bg_rr = 0.28f, bg_gr = 0.06f, bg_br = 0.06f;
-	if (mirror) {
-		std::swap(bg_rl, bg_rr);
-		std::swap(bg_gl, bg_gr);
-		std::swap(bg_bl, bg_br);
-	}
-	drawClippedBar(x, y, width, height, width,
-		bg_rl, bg_gl, bg_bl,
-		bg_rr, bg_gr, bg_br,
-		0.85f, mirror);
-
-	// Capa 3: Barra fantasma de daño retardado
-	if (ghost_ratio > hp_ratio) {
-		float gh_rl = 1.0f, gh_gl = 0.50f, gh_bl = 0.50f;
-		float gh_rr = 1.0f, gh_gr = 0.65f, gh_br = 0.65f;
-		if (mirror) {
-			std::swap(gh_rl, gh_rr);
-			std::swap(gh_gl, gh_gr);
-			std::swap(gh_bl, gh_br);
-		}
-		drawClippedBar(x, y, width, height, width * ghost_ratio,
-			gh_rl, gh_gl, gh_bl,
-			gh_rr, gh_gr, gh_br,
-			0.75f, mirror);
-	}
-
-	// Capa 4: Barra de vida principal (siempre visible sobre el fondo oscuro)
-	float r_l = 0.82f, g_l = 0.02f, b_l = 0.02f;
-	float r_r = 0.98f, g_r = 0.25f, b_r = 0.25f;
-
-	if (player->flash_timer > 0.0f) {
-		// Destello blanco/coral intenso que destaca tanto sobre el fondo oscuro como sobre el daño fantasma
-		r_l = 1.0f; g_l = 0.85f; b_l = 0.85f;
-		r_r = 1.0f; g_r = 1.0f;  b_r = 1.0f;
-	}
-
-	if (mirror) {
-		std::swap(r_l, r_r);
-		std::swap(g_l, g_r);
-		std::swap(b_l, b_r);
-	}
-
-	drawClippedBar(x, y, width, height, width * hp_ratio,
-		r_l, g_l, b_l,
-		r_r, g_r, b_r,
-		1.0f, mirror);
-}
-
 void Game::renderWeaponSlot(float x, float y, float size, Weapon* weapon)
 {
 	if (weapon)
@@ -1061,19 +993,15 @@ void Game::renderHUD()
 	glPushMatrix();
 	glLoadIdentity();
 
-	float margin = 4.0f;
+	float margin = 8.0f;
 	float bar_h = window_height * health_bar_height_ratio;
 
 	// Split-screen VERTICAL (Izquierda / Derecha)
 	float viewport_w = window_width * 0.5f;
-	float bar_w = viewport_w - (margin * 2.0f);
-
-	renderHealthBar(player1, margin, margin, bar_w, bar_h, true);               // Espejada: degradado y vaciado hacia el centro
-	renderHealthBar(player2, viewport_w + margin, margin, bar_w, bar_h, false); // Normal: degradado y vaciado hacia el centro
 
 	float slot_size = std::min(bar_h * 1.4f, viewport_w * 0.16f) * 2.0f;
 	float slot_gap = std::max(6.0f, margin * 1.5f);
-	float slot_y = margin + bar_h + 8.0f;
+	float slot_y = margin;
 	float player1_slot1_x = margin;
 	float player1_slot2_x = viewport_w - slot_size - slot_gap * 0.5f;
 	float player2_slot1_x = viewport_w + slot_gap * 0.5f;
