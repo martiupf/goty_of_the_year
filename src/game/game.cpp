@@ -127,7 +127,9 @@ void checkBoneMap(Animation* animation)
 void Game::initTitle() {
 	title_background = Texture::Get("data/textures/title_background2.png");
 	title = Texture::Get("data/textures/title3.png");
-	start_button = new Button(300, 500, 200, 80, Texture::Get("data/textures/play_button.png") );
+
+	start_button = new Button(window_width / 2.0f -  200.0f, 300, 400, 60, Texture::Get("data/textures/start_button2.png") );
+	tutorial_button = new Button(window_width / 2.0f -  200.0f, 400, 400, 60, Texture::Get("data/textures/tutorial_button.png"));
 }
 
 void Game::initBattle() {
@@ -560,10 +562,13 @@ void Game::render(void)
 		glDisable(GL_DEPTH_TEST);
 		glUseProgram(0);
 
+		updateTitleLayout();
+
 		renderTexture(title_background, 0, 0, window_width, window_height);
 		renderTexture(title, window_width / 2.0f - 300, 70, 600, 150);
 
 		start_button->render();
+		tutorial_button->render();
 
 		glEnable(GL_DEPTH_TEST);
 		glEnable(GL_CULL_FACE);
@@ -1098,6 +1103,20 @@ void Game::renderHUD()
 
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
+}
+
+void Game::updateTitleLayout()
+{
+	float button_width = 400.0f;
+	float button_height = 60.0f;
+
+	float x = (window_width - button_width) / 2.0f;
+
+	start_button->button_x = x;
+	start_button->button_y = 300;
+
+	tutorial_button->button_x = x;
+	tutorial_button->button_y = 400;
 }
 
 void Player::updateAnimation(AnimationState new_state)

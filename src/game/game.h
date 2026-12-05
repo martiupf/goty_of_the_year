@@ -99,6 +99,7 @@ public:
 	void renderHUD();
 	void renderTexture(Texture* texture, float x, float y, float width, float height);
 	void update( double dt );
+	void updateTitleLayout();
 
 	//game_state flow
 	void initTitle();
