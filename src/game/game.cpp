@@ -174,6 +174,12 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 
 	glEnable(GL_CULL_FACE);
 	glEnable(GL_DEPTH_TEST);
+
+	player1_mesh = Mesh::Get("data/mario/Untitled.obj");
+	player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
+
+	if (!player1_mesh || !player2_mesh)
+		std::cout << "Error cargando los modelos de los jugadores" << std::endl;
 	
 	initTitle();
 }
@@ -342,13 +348,6 @@ void Game::initBattle() {
 
 	World* world = World::getInstance();
 
-	std::cout << "BATTLE 5: antes de cargar OBJ" << std::endl;
-
-	Mesh* player_mesh = Mesh::Get("data/mario/Untitled.obj");
-	Mesh* player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
-
-	std::cout << "BATTLE 6: OBJ cargado" << std::endl;
-
 	bool prev_use_bin = Mesh::use_binary;
 	Mesh::use_binary = false;
 	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
@@ -358,7 +357,7 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 9: antes de transferir skinning" << std::endl;
 
-	if (!transferSkinningDataByPosition(player_mesh, animation_source_mesh) || !transferSkinningDataByPosition(player2_mesh, animation_source_mesh))
+	if (!transferSkinningDataByPosition(player1_mesh, animation_source_mesh) || !transferSkinningDataByPosition(player2_mesh, animation_source_mesh))
 		return;
 
 	std::cout << "BATTLE 10: skinning transferido" << std::endl;
@@ -378,7 +377,7 @@ void Game::initBattle() {
 			<< std::endl;
 	}
 
-	player1 = new Player(player1_start, player_mesh);
+	player1 = new Player(player1_start, player1_mesh);
 	std::cout << "BATTLE 11: player1 creado" << std::endl;
 
 	player2 = new Player(player2_start, player2_mesh);

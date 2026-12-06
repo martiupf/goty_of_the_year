@@ -74,6 +74,9 @@ public:
 	std::mt19937 weapon_random_engine{ std::random_device{}() };
 	CameraMode camera_mode;
 
+	Mesh* player1_mesh = nullptr;
+	Mesh* player2_mesh = nullptr;
+
 	//some vars
 	GameState game_state = TITLE;
 
