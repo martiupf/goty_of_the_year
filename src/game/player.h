@@ -45,9 +45,11 @@ public:
 	static constexpr float DEADZONE_Y = -50.0f;
 
 	float sword_time = 0.0f;
+	float sword_windup_time = 0.0f;
 	float sword_cooldown = 0.0f;
 	float sword_animation_time = 0.0f;
 	const float SWORD_ANIMATION_DURATION = 0.8f;
+	const float SWORD_WINDUP_DURATION = 0.6f;
 	const float SWORD_DURATION = 0.35f;
 	const float SWORD_RECOVERY = 0.45f;
 	const float SWORD_DAMAGE = 20.0f;
