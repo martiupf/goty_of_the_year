@@ -6,48 +6,47 @@
 #include <iostream>
 
 namespace {
-const char* getWeaponModelPath(Weapon::WeaponType type)
+const char* getWeaponFolderName(Weapon::WeaponType type)
 {
     switch (type)
     {
     case Weapon::DOUBLE_JUMPER:
-        return "data/weapons/double_jumper/model/model.obj";
+        return "double_jumper";
     case Weapon::FIREBALL_WAND:
-        return "data/weapons/fireball_wand/model/model.obj";
+        return "fireball_wand";
     case Weapon::SWORD:
-        return "data/weapons/sword/model/model.obj";
+        return "sword";
     case Weapon::IMPULSE_GRENADE:
-        return "data/weapons/impulse grenade/model/model.obj";
+        return "impulse grenade";
     }
 
     return nullptr;
 }
 
-const char* getWeaponIconPath(Weapon::WeaponType type)
+std::string getWeaponModelPath(Weapon::WeaponType type)
 {
-    switch (type)
-    {
-    case Weapon::DOUBLE_JUMPER:
-        return "data/weapons/double_jumper/icon.png";
-    case Weapon::FIREBALL_WAND:
-        return "data/weapons/fireball_wand/icon.png";
-    case Weapon::SWORD:
-        return "data/weapons/sword/icon.png";
-    case Weapon::IMPULSE_GRENADE:
-        return "data/textures/missing.tga";
-    }
+    const char* folder_name = getWeaponFolderName(type);
+    return folder_name
+        ? std::string("data/weapons/") + folder_name + "/model/model.obj"
+        : std::string();
+}
 
-    return nullptr;
+std::string getWeaponIconPath(Weapon::WeaponType type)
+{
+    const char* folder_name = getWeaponFolderName(type);
+    return folder_name
+        ? std::string("data/weapons/") + folder_name + "/icon.png"
+        : std::string();
 }
 }
 
 Weapon::Weapon(WeaponType type)
     : type(type)
 {
-    const char* model_path = getWeaponModelPath(type);
-    const char* icon_path = getWeaponIconPath(type);
-    Mesh* mesh = model_path ? Mesh::Get(model_path) : nullptr;
-    hud_icon = icon_path ? Texture::Get(icon_path) : nullptr;
+    const std::string model_path = getWeaponModelPath(type);
+    const std::string icon_path = getWeaponIconPath(type);
+    Mesh* mesh = model_path.empty() ? nullptr : Mesh::Get(model_path.c_str());
+    hud_icon = icon_path.empty() ? nullptr : Texture::Get(icon_path.c_str());
 
     if (mesh) {
         local_aabb.min = mesh->box.center - mesh->box.halfsize;
@@ -117,12 +116,12 @@ std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
 void Weapon::preloadAssets(const std::vector<WeaponType>& types)
 {
     for (WeaponType type : types) {
-        const char* model_path = getWeaponModelPath(type);
-        const char* icon_path = getWeaponIconPath(type);
-        if (model_path)
-            Mesh::Get(model_path);
-        if (icon_path)
-            Texture::Get(icon_path);
+        const std::string model_path = getWeaponModelPath(type);
+        const std::string icon_path = getWeaponIconPath(type);
+        if (!model_path.empty())
+            Mesh::Get(model_path.c_str());
+        if (!icon_path.empty())
+            Texture::Get(icon_path.c_str());
     }
 }
 
