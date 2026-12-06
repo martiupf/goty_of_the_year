@@ -16,6 +16,7 @@ enum AnimationState {
 };
 
 class ImpulseGrenade;
+class TeleporterProjectile;
 
 struct PunchOBB {
 	Vector3 center;
@@ -29,6 +30,7 @@ class Player : public Entity
 public:
 
 	ImpulseGrenade* active_impulse_grenades[2] = { nullptr, nullptr };
+	TeleporterProjectile* active_teleporter_projectiles[2] = { nullptr, nullptr };
 	EntityMesh* visual;
 
 	AABB collisionBox;
@@ -60,6 +62,12 @@ public:
 	const float SWORD_DURATION = 0.35f;
 	const float SWORD_RECOVERY = 0.45f;
 	const float SWORD_DAMAGE = 20.0f;
+	const float BASEBALL_BAT_ANIMATION_DURATION = 0.8f;
+	const float BASEBALL_BAT_WINDUP_DURATION = 0.6f;
+	const float BASEBALL_BAT_DURATION = 0.35f;
+	const float BASEBALL_BAT_RECOVERY = 0.45f;
+	const float BASEBALL_BAT_DAMAGE = 20.0f;
+	Weapon::WeaponType active_melee_weapon_type = Weapon::SWORD;
 
 	const float MAX_JUMP_HOLD = 0.22f;
 	const float JUMP_SPEED = 13.0f;
@@ -94,6 +102,7 @@ public:
 	void punch(int slot = 0);
 	void applyKnockback(Vector3 direction);
 	void applyBlastImpulse(Vector3 direction, float strength);
+	void clearTeleporterProjectile(TeleporterProjectile* projectile, int slot);
 	std::vector<Entity*> punch_hit_entities;
 	std::vector<Entity*> sword_hit_entities;
 
@@ -126,7 +135,7 @@ public:
 	PunchOBB getPunchOBB();
 	PunchOBB getSwordOBB();
 
-	void swordAttack(int slot);
+	void meleeWeaponAttack(int slot);
 
 	Weapon* weapon_slots[2] = { nullptr, nullptr };
 	int punch_slot = 0;

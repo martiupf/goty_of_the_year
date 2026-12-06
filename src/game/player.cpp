@@ -7,6 +7,7 @@
 #include "entityMesh.h"
 #include "impulseGrenade.h"
 #include "hammerProjectile.h"
+#include "teleporterProjectile.h"
 #include <cmath>
 #include <algorithm>
 
@@ -190,7 +191,9 @@ void Player::update(float delta_time)
         sword_windup_time -= delta_time;
         if (sword_windup_time <= 0.0f) {
             sword_windup_time = 0.0f;
-            sword_time = SWORD_DURATION;
+            sword_time = active_melee_weapon_type == Weapon::BASEBALL_BAT
+                ? BASEBALL_BAT_DURATION
+                : SWORD_DURATION;
         }
     }
 
@@ -217,7 +220,10 @@ void Player::update(float delta_time)
             if (!testOBBvsCapsule(sword_obb, target_player->getCapsule()))
                 continue;
 
-            target_player->takeDamage(SWORD_DAMAGE);
+            const float melee_damage = active_melee_weapon_type == Weapon::BASEBALL_BAT
+                ? BASEBALL_BAT_DAMAGE
+                : SWORD_DAMAGE;
+            target_player->takeDamage(melee_damage);
             target_player->applyKnockback(sword_obb.forward);
 
             sword_hit_entities.push_back(map_entity);
@@ -228,7 +234,9 @@ void Player::update(float delta_time)
         if (sword_time <= 0.0f)
         {
             sword_time = 0.0f;
-            sword_cooldown = SWORD_RECOVERY;
+            sword_cooldown = active_melee_weapon_type == Weapon::BASEBALL_BAT
+                ? BASEBALL_BAT_RECOVERY
+                : SWORD_RECOVERY;
         }
     }
     else if (sword_cooldown > 0.0f)
@@ -769,8 +777,36 @@ void Player::punch(int slot)
             }
         }
 
-        else if (weapon_slots[slot]->type == Weapon::SWORD) {
-            swordAttack(slot);
+        else if (weapon_slots[slot]->type == Weapon::TELEPORTER) {
+            TeleporterProjectile* projectile = active_teleporter_projectiles[slot];
+            if (projectile) {
+                Vector3 destination = projectile->model.getTranslation();
+                destination.y += 0.5f;
+
+                active_teleporter_projectiles[slot] = nullptr;
+                projectile->destroy();
+
+                model.setTranslation(destination);
+                vertical_velocity = 0.0f;
+                knockback_vel = Vector3(0.0f, 0.0f, 0.0f);
+                dash_time = 0.0f;
+                is_jump_held = false;
+                is_grounded = false;
+            }
+            else {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f)
+                    + forward * 1.0f;
+                TeleporterProjectile* new_projectile = new TeleporterProjectile(
+                    spawn_pos, forward * 18.0f, this, slot);
+                World::getInstance()->root->addChild(new_projectile);
+                active_teleporter_projectiles[slot] = new_projectile;
+            }
+        }
+
+        else if (weapon_slots[slot]->type == Weapon::SWORD
+            || weapon_slots[slot]->type == Weapon::BASEBALL_BAT) {
+            meleeWeaponAttack(slot);
         }
         return;
     }
@@ -865,6 +901,12 @@ void Player::applyBlastImpulse(Vector3 direction, float strength)
     knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
 }
 
+void Player::clearTeleporterProjectile(TeleporterProjectile* projectile, int slot)
+{
+    if (slot >= 0 && slot < 2 && active_teleporter_projectiles[slot] == projectile)
+        active_teleporter_projectiles[slot] = nullptr;
+}
+
 bool Player::pickWeapon(Weapon* weapon, int slot)
 {
     if (!weapon || slot < 0 || slot > 1)
@@ -902,19 +944,26 @@ void Player::dropWeapon(int slot)
     weapon->setOnGround(drop_pos, throw_velocity);
 }
 
-void Player::swordAttack(int slot)
+void Player::meleeWeaponAttack(int slot)
 {
     if (slot < 0 || slot > 1)
         return;
 
-    if (weapon_slots[slot] == nullptr || weapon_slots[slot]->type != Weapon::SWORD)
+    if (weapon_slots[slot] == nullptr
+        || (weapon_slots[slot]->type != Weapon::SWORD
+            && weapon_slots[slot]->type != Weapon::BASEBALL_BAT))
         return;
 
     if (sword_windup_time > 0.0f || sword_time > 0.0f || sword_cooldown > 0.0f)
         return;
 
-    sword_windup_time = SWORD_WINDUP_DURATION;
-    sword_animation_time = SWORD_ANIMATION_DURATION;
+    active_melee_weapon_type = weapon_slots[slot]->type;
+    sword_windup_time = active_melee_weapon_type == Weapon::BASEBALL_BAT
+        ? BASEBALL_BAT_WINDUP_DURATION
+        : SWORD_WINDUP_DURATION;
+    sword_animation_time = active_melee_weapon_type == Weapon::BASEBALL_BAT
+        ? BASEBALL_BAT_ANIMATION_DURATION
+        : SWORD_ANIMATION_DURATION;
     sword_hit_entities.clear();
 
     updateAnimation(SWORD);
