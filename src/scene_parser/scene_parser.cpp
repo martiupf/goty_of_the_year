@@ -16,6 +16,7 @@ bool SceneParser::parse(const char* filename, Entity* root)
 {
     meshes_to_load.clear();
     player_spawn_points.clear();
+    weapon_spawn_points.clear();
 
     std::cout << " + Scene loading: "
         << filename << "..." << std::endl;
@@ -67,6 +68,8 @@ bool SceneParser::parse(const char* filename, Entity* root)
         if (object_name_lower.rfind("spawn_", 0) == 0) {
             if (object_name_lower.rfind("spawn_player", 0) == 0)
                 player_spawn_points.push_back(Vector3(model.m[12], model.m[13], model.m[14]));
+            else if (object_name_lower.rfind("spawn_weapon", 0) == 0)
+                weapon_spawn_points.push_back(Vector3(model.m[12], model.m[13], model.m[14]));
             continue;
         }
 

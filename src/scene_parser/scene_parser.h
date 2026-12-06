@@ -18,6 +18,7 @@ class SceneParser {
 
 public:
 	std::vector<Vector3> player_spawn_points;
+	std::vector<Vector3> weapon_spawn_points;
 
 	bool parse(const char* filename, Entity* root);
 };

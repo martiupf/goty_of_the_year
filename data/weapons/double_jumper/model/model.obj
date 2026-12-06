@@ -1,6 +1,6 @@
 # Blender 5.3.0 Release Candidate
 # www.blender.org
-mtllib double_jumper.mtl
+mtllib model.mtl
 o Asset3DLoader.sceneRoot
 v -0.300732 0.736279 -0.179423
 v -0.335561 0.723547 -0.065979

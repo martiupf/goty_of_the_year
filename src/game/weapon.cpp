@@ -2,29 +2,48 @@
 #include "world.h"
 #include "player.h"
 #include "collider.h"
+#include <filesystem>
+#include <iostream>
+
+namespace {
+const char* getWeaponModelPath(Weapon::WeaponType type)
+{
+    switch (type)
+    {
+    case Weapon::DOUBLE_JUMPER:
+        return "data/weapons/double_jumper/model/model.obj";
+    case Weapon::FIREBALL_WAND:
+        return "data/weapons/fireball_wand/model/model.obj";
+    case Weapon::SWORD:
+        return "data/weapons/sword/model/model.obj";
+    }
+
+    return nullptr;
+}
+
+const char* getWeaponIconPath(Weapon::WeaponType type)
+{
+    switch (type)
+    {
+    case Weapon::DOUBLE_JUMPER:
+        return "data/weapons/double_jumper/icon.png";
+    case Weapon::FIREBALL_WAND:
+        return "data/weapons/fireball_wand/icon.png";
+    case Weapon::SWORD:
+        return "data/weapons/sword/icon.png";
+    }
+
+    return nullptr;
+}
+}
 
 Weapon::Weapon(WeaponType type)
     : type(type)
 {
-    Mesh* mesh = nullptr;
-
-    switch (type)
-    {
-    case DOUBLE_JUMPER:
-        hud_icon = Texture::Get("data/textures/gravity_coil.png");
-        mesh = Mesh::Get("data/gravity-coil-roblox/textures/double_jumper.obj");
-        break;
-
-    case FIREBALL_WAND:
-        hud_icon = Texture::Get("data/weapons/wand.png");
-        mesh = Mesh::Get("data/weapons/wand.obj");
-        break;
-
-    case SWORD:
-        hud_icon = Texture::Get("data/textures/katana.png");
-        mesh = Mesh::Get("data/katana/textures/katana.obj");
-        break;
-    }
+    const char* model_path = getWeaponModelPath(type);
+    const char* icon_path = getWeaponIconPath(type);
+    Mesh* mesh = model_path ? Mesh::Get(model_path) : nullptr;
+    hud_icon = icon_path ? Texture::Get(icon_path) : nullptr;
 
     if (mesh) {
         local_aabb.min = mesh->box.center - mesh->box.halfsize;
@@ -51,10 +70,60 @@ Weapon::Weapon(WeaponType type)
     addChild(visual);
 }
 
-void Weapon::setOnGround(Vector3 position, Vector3 initial_velocity)
+std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
+{
+    std::vector<WeaponType> available_types;
+    const std::filesystem::path weapons_directory("data/weapons");
+
+    if (!std::filesystem::exists(weapons_directory) || !std::filesystem::is_directory(weapons_directory)) {
+        std::cerr << "[ERROR] Weapons directory not found: " << weapons_directory.string() << std::endl;
+        return available_types;
+    }
+
+    for (const auto& entry : std::filesystem::directory_iterator(weapons_directory)) {
+        if (!entry.is_directory())
+            continue;
+
+        const std::string folder_name = entry.path().filename().string();
+        const std::filesystem::path model_path = entry.path() / "model" / "model.obj";
+        const std::filesystem::path icon_path = entry.path() / "icon.png";
+        if (!std::filesystem::is_regular_file(model_path) || !std::filesystem::is_regular_file(icon_path))
+            continue;
+
+        if (folder_name == "double_jumper")
+            available_types.push_back(DOUBLE_JUMPER);
+        else if (folder_name == "sword")
+            available_types.push_back(SWORD);
+        else if (folder_name == "fireball_wand")
+            available_types.push_back(FIREBALL_WAND);
+        else
+            std::cerr << "[WARNING] Weapon folder has no gameplay type: "
+                << entry.path().string() << std::endl;
+    }
+
+    if (available_types.empty())
+        std::cerr << "[WARNING] No supported weapons found in " << weapons_directory.string() << std::endl;
+
+    return available_types;
+}
+
+void Weapon::preloadAssets(const std::vector<WeaponType>& types)
+{
+    for (WeaponType type : types) {
+        const char* model_path = getWeaponModelPath(type);
+        const char* icon_path = getWeaponIconPath(type);
+        if (model_path)
+            Mesh::Get(model_path);
+        if (icon_path)
+            Texture::Get(icon_path);
+    }
+}
+
+void Weapon::setOnGround(Vector3 position, Vector3 initial_velocity, int spawn_point_index)
 {
     state = ON_GROUND;
     velocity = initial_velocity;
+    this->spawn_point_index = spawn_point_index;
     model.setTranslation(position);
     if (visual) {
         visual->cast_shadows = true;
@@ -144,6 +213,7 @@ void Weapon::update(float delta_time)
 void Weapon::equip(Entity* owner, int slot)
 {
     state = EQUIPPED;
+    spawn_point_index = -1;
     if (visual) {
         visual->cast_shadows = false;
         visual->receive_blob_shadows = false;

@@ -389,23 +389,11 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
 
-	Weapon* double_jumper = new Weapon(Weapon::DOUBLE_JUMPER);
-	double_jumper->setOnGround(Vector3(0.0f, 0.0f, 0.0f));
-
-
 	Mesh::Get("data/extra_models/fireball.obj");
 
-	Weapon* katana = new Weapon(Weapon::SWORD);
-	katana->setOnGround(Vector3(3.0f, 3.0f, 3.0f));
+	weapon_spawn_timer = 5.0f;
 
-	Weapon* wand = new Weapon(Weapon::FIREBALL_WAND);
-	wand->setOnGround(Vector3(5.0f, 1.0f, 0.0f));
-
-	world->root->addChild(double_jumper);
-	world->root->addChild(wand);
-	world->root->addChild(katana);
-
-	std::cout << "BATTLE 14: mesh del arma cargada" << std::endl;
+	std::cout << "BATTLE 14: modelos de armas precargados" << std::endl;
 
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }
@@ -413,6 +401,61 @@ void Game::initBattle() {
 void Game::initVictoryScreen() {
 	replay_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
 	return_title_button = new Button(500, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
+}
+
+void Game::updateWeaponSpawning(float delta_time)
+{
+	constexpr float SPAWN_INTERVAL = 5.0f;
+	constexpr size_t MAX_GROUND_WEAPONS = 2;
+
+	weapon_spawn_timer -= delta_time;
+	if (weapon_spawn_timer > 0.0f)
+		return;
+	weapon_spawn_timer = SPAWN_INTERVAL;
+
+	World* world = World::getInstance();
+	if (!world->root || available_weapon_types.empty() || weapon_spawn_points.empty())
+		return;
+
+	size_t ground_weapon_count = 0;
+	std::vector<size_t> free_spawn_indices;
+	std::vector<bool> occupied_spawns(weapon_spawn_points.size(), false);
+
+	for (Entity* entity : world->root->children) {
+		Weapon* weapon = dynamic_cast<Weapon*>(entity);
+		if (!weapon || weapon->state != Weapon::ON_GROUND)
+			continue;
+
+		++ground_weapon_count;
+		if (weapon->spawn_point_index >= 0
+			&& static_cast<size_t>(weapon->spawn_point_index) < occupied_spawns.size())
+			occupied_spawns[weapon->spawn_point_index] = true;
+	}
+
+	if (ground_weapon_count >= MAX_GROUND_WEAPONS)
+		return;
+
+	for (size_t i = 0; i < occupied_spawns.size(); ++i)
+		if (!occupied_spawns[i])
+			free_spawn_indices.push_back(i);
+
+	if (free_spawn_indices.empty())
+		return;
+
+	std::uniform_int_distribution<size_t> spawn_distribution(0, free_spawn_indices.size() - 1);
+	std::uniform_int_distribution<size_t> weapon_distribution(0, available_weapon_types.size() - 1);
+	const size_t spawn_index = free_spawn_indices[spawn_distribution(weapon_random_engine)];
+	Weapon* weapon = new Weapon(available_weapon_types[weapon_distribution(weapon_random_engine)]);
+
+	if (!weapon->visual || !weapon->visual->mesh) {
+		std::cerr << "[ERROR] Failed to create a weapon from the discovered catalog" << std::endl;
+		delete weapon;
+		return;
+	}
+
+	weapon->setOnGround(weapon_spawn_points[spawn_index], Vector3(0.0f, 0.0f, 0.0f),
+		static_cast<int>(spawn_index));
+	world->root->addChild(weapon);
 }
 
 bool Game::loadMap(const char* scene_filepath)
@@ -434,6 +477,12 @@ bool Game::loadMap(const char* scene_filepath)
 		return false;
 	}
 	player_spawn_points = parser.player_spawn_points;
+	weapon_spawn_points = parser.weapon_spawn_points;
+	weapon_spawn_timer = 5.0f;
+	available_weapon_types = Weapon::discoverAvailableTypes();
+	Weapon::preloadAssets(available_weapon_types);
+	std::cout << " + Weapon assets preloaded: "
+		<< available_weapon_types.size() << std::endl;
 
 	glDisable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 
@@ -846,6 +895,8 @@ void Game::update(double seconds_elapsed)
 	World::getInstance()->update((float)seconds_elapsed);
 
 	checkVictory();
+	if (game_state == BATTLE)
+		updateWeaponSpawning(static_cast<float>(seconds_elapsed));
 
 	angle += (float)seconds_elapsed * 10.0f;
 

@@ -1,6 +1,6 @@
 # Blender 5.2.2 LTS
 # www.blender.org
-mtllib wand.mtl
+mtllib model.mtl
 o defaultMaterial.003
 v 0.048196 1.812221 0.009903
 v 0.052923 1.823498 -0.012101

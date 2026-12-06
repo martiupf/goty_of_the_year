@@ -1,6 +1,6 @@
 # Blender 5.2.3 LTS
 # www.blender.org
-mtllib katana.mtl
+mtllib model.mtl
 o pfb_chr_prop1663_00_(UmaContainerProp)_mesh
 v -0.000000 0.047469 0.048830
 v 0.025984 0.048149 0.037913

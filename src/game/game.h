@@ -18,6 +18,7 @@
 #include "button.h"
 #include "framework/entities/entity.h"
 #include "weapon.h"
+#include <random>
 
 enum CameraMode {
 	FREE_CAMERA,
@@ -67,6 +68,10 @@ public:
 	float cam2_yaw = 0.0f;
 	float cam2_pitch = 0.5f;
 	std::vector<Vector3> player_spawn_points;
+	std::vector<Vector3> weapon_spawn_points;
+	std::vector<Weapon::WeaponType> available_weapon_types;
+	float weapon_spawn_timer = 5.0f;
+	std::mt19937 weapon_random_engine{ std::random_device{}() };
 	CameraMode camera_mode;
 
 	//some vars
@@ -135,6 +140,7 @@ public:
 	void updateMapSelectLayout();
 
 	bool loadMap(const char* scene_filepath);
+	void updateWeaponSpawning(float delta_time);
 
 	void setMouseLocked(bool must_lock);
 
