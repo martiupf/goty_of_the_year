@@ -108,6 +108,12 @@ public:
 	Texture* map_select_background;
 
 	//victory screen
+	Animator victory_animator;
+	Animator defeat_animator;
+	Texture* victory_background = nullptr;
+	EntityMesh* victory_mario = nullptr;
+	EntityMesh* defeat_mario = nullptr;
+	Camera* victory_camera = nullptr;
 	Button* replay_button;
 	Button* return_title_button;
 
@@ -141,6 +147,9 @@ public:
 	void updateMapPreview(float delta_time);
 	void renderMapPreview();
 	void updateMapSelectLayout();
+
+	//victory screen
+
 
 	bool loadMap(const char* scene_filepath);
 	void updateWeaponSpawning(float delta_time);

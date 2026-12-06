@@ -397,9 +397,26 @@ void Game::initBattle() {
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }
 
-void Game::initVictoryScreen() {
-	replay_button = new Button(300, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
-	return_title_button = new Button(500, 200, 200, 80, Texture::Get("data/textures/play_button.png"));
+void Game::initVictoryScreen()
+{
+	victory_background = Texture::Get("data/textures/title_background4.png");
+	replay_button = new Button(window_width / 2.0f - 600.0f, 500, 400, 60, Texture::Get("data/textures/start_button2.png"));
+	return_title_button = new Button(window_width / 2.0f + 100.0f, 500, 400, 60, Texture::Get("data/textures/start_button2.png"));
+
+	Material material;
+
+	victory_mario->animator = &victory_animator;
+	victory_animator.playAnimation("data/mario/dance.skanim", true);
+
+	defeat_mario->animator = &defeat_animator;
+	defeat_animator.playAnimation("data/mario/sad.skanim", true);
+
+	victory_mario->model.setTranslation(Vector3(-2, 0, 0));
+	defeat_mario->model.setTranslation(Vector3(2, 0, 0));
+
+	victory_camera = new Camera();
+	victory_camera->lookAt(Vector3(0, 4, 12), Vector3(0, 2, 0), Vector3(0, 1, 0));
+	victory_camera->setPerspective( 45.f, (float)window_width / window_height, 0.1f, 1000.f);
 }
 
 void Game::updateWeaponSpawning(float delta_time)
@@ -838,11 +855,14 @@ void Game::render(void)
 		glViewport(0, 0, window_width, window_height);
 		renderHUD();
 	}
-	else if (game_state == VICTORY_SCREEN) {
+	else if (game_state == VICTORY_SCREEN)
+	{
 		glViewport(0, 0, window_width, window_height);
 
+		// Dibujar el fondo y los botones en 2D
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_LIGHTING);
+		glDisable(GL_CULL_FACE);
 
 		glMatrixMode(GL_PROJECTION);
 		glPushMatrix();
@@ -853,15 +873,12 @@ void Game::render(void)
 		glPushMatrix();
 		glLoadIdentity();
 
-		glDisable(GL_CULL_FACE);
-		glDisable(GL_DEPTH_TEST);
 		glUseProgram(0);
+
+		renderTexture(victory_background, 0, 0, window_width, window_height);
 
 		replay_button->render();
 		return_title_button->render();
-
-		glEnable(GL_DEPTH_TEST);
-		glEnable(GL_CULL_FACE);
 
 		glPopMatrix();
 
@@ -870,7 +887,17 @@ void Game::render(void)
 
 		glMatrixMode(GL_MODELVIEW);
 
+		// Dibujar los dos Marios en 3D
 		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_CULL_FACE);
+
+		victory_camera->enable();
+
+		if (victory_mario)
+			victory_mario->render(victory_camera);
+
+		if (defeat_mario)
+			defeat_mario->render(victory_camera);
 	}
 
 	SDL_GL_SwapWindow(this->window);
@@ -878,6 +905,16 @@ void Game::render(void)
 
 void Game::update(double seconds_elapsed)
 {
+	if (game_state == VICTORY_SCREEN)
+	{
+		float dt = std::min((float)seconds_elapsed, 0.05f);
+
+		victory_animator.update(dt);
+		defeat_animator.update(dt);
+
+		return;
+	}
+
 	if (game_state == MAP_SELECT)
 	{
 		updateMapPreview(seconds_elapsed);
@@ -1185,9 +1222,16 @@ void Game::setMouseLocked(bool must_lock)
 void Game::checkVictory() {
 	if (player1->model.getTranslation().y <= Player::DEADZONE_Y) {
 		winner = PLAYER_2;
+		Material material;
+		victory_mario = new EntityMesh(player2_mesh, material);
+		defeat_mario = new EntityMesh(player1_mesh, material);
+
 	}
 	else if (player2->model.getTranslation().y <= Player::DEADZONE_Y) {
 		winner = PLAYER_1;
+		Material material;
+		victory_mario = new EntityMesh(player1_mesh, material);
+		defeat_mario = new EntityMesh(player2_mesh, material);
 	}
 	else {
 		return;
@@ -1446,6 +1490,14 @@ void Player::updateAnimation(AnimationState new_state)
 
 	case SWORD:
 		animator.playAnimation("data/mario/sword.skanim", false, 0.15f, UPPER_BODY);
+		break;
+
+	case DANCE:
+		animator.playAnimation("data/mario/dance.skanim", true);
+		break;
+
+	case SAD:
+		animator.playAnimation("data/mario/sad.skanim", true);
 		break;
 	}
 }

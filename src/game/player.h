@@ -10,7 +10,9 @@ enum AnimationState {
 	RUNNING,
 	JUMPING,
 	PUNCHING,
-	SWORD
+	SWORD,
+	DANCE,
+	SAD
 };
 
 struct PunchOBB {
