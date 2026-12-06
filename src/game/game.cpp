@@ -175,12 +175,8 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 	glEnable(GL_CULL_FACE);
 	glEnable(GL_DEPTH_TEST);
 
-	player1_mesh = Mesh::Get("data/mario/Untitled.obj");
-	player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
+	preloadGameAssets();
 
-	if (!player1_mesh || !player2_mesh)
-		std::cout << "Error cargando los modelos de los jugadores" << std::endl;
-	
 	initTitle();
 }
 
@@ -198,6 +194,71 @@ void checkBoneMap(Animation* animation)
 				<< i << "] = " << bone_index << std::endl;
 		}
 	}
+}
+
+void Game::preloadGameAssets()
+{
+	// Modelos de jugadores
+	player1_mesh = Mesh::Get("data/mario/Untitled.obj");
+	player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
+
+	if (!player1_mesh || !player2_mesh)
+		std::cout << "Error cargando los modelos de los jugadores" << std::endl;
+
+	// Modelos usados durante la partida
+	bool previous_use_binary = Mesh::use_binary;
+	Mesh::use_binary = false;
+	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
+	Mesh::use_binary = previous_use_binary;
+
+	if (player1_mesh && player2_mesh && animation_source_mesh)
+	{
+		transferSkinningDataByPosition(player1_mesh, animation_source_mesh);
+		transferSkinningDataByPosition(player2_mesh, animation_source_mesh);
+	}
+
+	Mesh::Get("data/extra_models/fireball.obj");
+
+	// Animaciones
+	const char* animations[] = {
+		"data/mario/idle.skanim",
+		"data/mario/running.skanim",
+		"data/mario/jump.skanim",
+		"data/mario/punch.skanim",
+		"data/mario/sword.skanim",
+		"data/mario/dance.skanim",
+		"data/mario/sad.skanim"
+	};
+
+	for (const char* path : animations) {
+		if (!Animation::Get(path))
+			std::cerr << "[ERROR] Failed to load animation: " << path << std::endl;
+	}
+
+	// Shaders
+	Shader::Get("data/shaders/basic.vs", "data/shaders/light.fs");
+	Shader::Get("data/shaders/basic.vs", "data/shaders/texture.fs");
+	Shader::Get("data/shaders/animated.vs", "data/shaders/light.fs");
+	Shader::Get("data/shaders/skybox.vs", "data/shaders/skybox.fs");
+
+	// Mapas
+	map_files = discoverMapScenes();
+
+	for (const std::string& filename : map_files)
+	{
+		Entity* temporary_root = new Entity();
+
+		SceneParser parser;
+		if (!parser.parse(filename.c_str(), temporary_root))
+		{
+			std::cerr << "[ERROR] Could not preload map: "
+				<< filename << std::endl;
+		}
+
+		delete temporary_root;
+	}
+
+	std::cout << "[OK] Maps preloaded: " << map_files.size() << std::endl;
 }
 
 void Game::initTitle() {
@@ -259,7 +320,6 @@ void Game::renderMapPreview()
 
 void Game::initMapSelect()
 {
-	map_files = discoverMapScenes();
 	selected_map = 0;
 	if (map_files.empty()) {
 		std::cerr << "[ERROR] No map scenes found in data/maps" << std::endl;
@@ -279,27 +339,12 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 1: entrando en initBattle" << std::endl;
 
-	const char* combat_animations[] = {
-		"data/mario/idle.skanim",
-		"data/mario/running.skanim",
-		"data/mario/jump.skanim",
-		"data/mario/punch.skanim",
-		"data/mario/sword.skanim"
-	};
-
-	for (const char* animation_path : combat_animations) {
-		if (!Animation::Get(animation_path)) {
-			std::cerr << "[ERROR] Failed to preload combat animation: "
-				<< animation_path << std::endl;
-			return;
-		}
-	}
-
 	const std::pair<const char*, const char*> combat_shaders[] = {
 		{ "data/shaders/basic.vs", "data/shaders/light.fs" },
 		{ "data/shaders/basic.vs", "data/shaders/texture.fs" },
 		{ "data/shaders/animated.vs", "data/shaders/light.fs" }
 	};
+
 	for (const auto& shader_files : combat_shaders) {
 		if (!Shader::Get(shader_files.first, shader_files.second)) {
 			std::cerr << "[ERROR] Failed to preload combat shader: "
@@ -348,20 +393,6 @@ void Game::initBattle() {
 
 	World* world = World::getInstance();
 
-	bool prev_use_bin = Mesh::use_binary;
-	Mesh::use_binary = false;
-	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
-	Mesh::use_binary = prev_use_bin;
-
-	std::cout << "BATTLE 8: MESH cargado" << std::endl;
-
-	std::cout << "BATTLE 9: antes de transferir skinning" << std::endl;
-
-	if (!transferSkinningDataByPosition(player1_mesh, animation_source_mesh) || !transferSkinningDataByPosition(player2_mesh, animation_source_mesh))
-		return;
-
-	std::cout << "BATTLE 10: skinning transferido" << std::endl;
-
 	Vector3 player1_start(-3, 0, 0);
 	Vector3 player2_start(3, 0, 0);
 	if (player_spawn_points.size() >= 2) {
@@ -387,8 +418,6 @@ void Game::initBattle() {
 	world->root->addChild(player2);
 
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
-
-	Mesh::Get("data/extra_models/fireball.obj");
 
 	weapon_spawn_timer = 5.0f;
 
@@ -1144,8 +1173,8 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 
 			if (return_title_button->is_clicked(event)) {
 				winner = NO_WINNER;
-				game_state = TITLE;
-				initTitle();
+				game_state = MAP_SELECT;
+				initMapSelect();
 				setMouseLocked(false);
 			}
 		}
@@ -1521,5 +1550,20 @@ void Player::updateAnimation(AnimationState new_state)
 	case SAD:
 		animator.playAnimation("data/mario/sad.skanim", true);
 		break;
+	}
+}
+
+void Game::playMusic(const char* filename)
+{
+	stopMusic();
+
+	music_channel = Audio::Play(filename, 0.4f, BASS_SAMPLE_LOOP);
+}
+
+void Game::stopMusic()
+{
+	if (music_channel != 0) {
+		Audio::Stop(music_channel);
+		music_channel = 0;
 	}
 }

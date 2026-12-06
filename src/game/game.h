@@ -18,6 +18,7 @@
 #include "button.h"
 #include "framework/entities/entity.h"
 #include "weapon.h"
+#include "framework/audio.h"
 #include <random>
 
 enum CameraMode {
@@ -124,6 +125,10 @@ public:
 	int selected_map = 0;
 	std::vector<std::string> map_files;
 
+	//music
+	HCHANNEL music_channel = 0;
+	void playMusic(const char* filename);
+	void stopMusic();
 
 	Game( int window_width, int window_height, SDL_Window* window );
 
@@ -135,6 +140,9 @@ public:
 	void renderTexture(Texture* texture, float x, float y, float width, float height);
 	void update( double dt );
 	void updateTitleLayout();
+
+	void preloadGameAssets();
+	void preloadMaps();
 
 	//game_state flow
 	void initTitle();
