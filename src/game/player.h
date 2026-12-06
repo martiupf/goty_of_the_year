@@ -13,6 +13,8 @@ enum AnimationState {
 	SWORD
 };
 
+class ImpulseGrenade;
+
 struct PunchOBB {
 	Vector3 center;
 	Vector3 half_extents;
@@ -24,6 +26,7 @@ class Player : public Entity
 {
 public:
 
+	ImpulseGrenade* active_impulse_grenades[2] = { nullptr, nullptr };
 	EntityMesh* visual;
 
 	AABB collisionBox;
@@ -86,6 +89,7 @@ public:
 
 	void punch(int slot = 0);
 	void applyKnockback(Vector3 direction);
+	void applyBlastImpulse(Vector3 direction, float strength);
 	std::vector<Entity*> punch_hit_entities;
 	std::vector<Entity*> sword_hit_entities;
 

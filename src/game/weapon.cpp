@@ -16,6 +16,8 @@ const char* getWeaponModelPath(Weapon::WeaponType type)
         return "data/weapons/fireball_wand/model/model.obj";
     case Weapon::SWORD:
         return "data/weapons/sword/model/model.obj";
+    case Weapon::IMPULSE_GRENADE:
+        return "data/weapons/impulse grenade/model/model.obj";
     }
 
     return nullptr;
@@ -31,6 +33,8 @@ const char* getWeaponIconPath(Weapon::WeaponType type)
         return "data/weapons/fireball_wand/icon.png";
     case Weapon::SWORD:
         return "data/weapons/sword/icon.png";
+    case Weapon::IMPULSE_GRENADE:
+        return "data/textures/missing.tga";
     }
 
     return nullptr;
@@ -59,6 +63,8 @@ Weapon::Weapon(WeaponType type)
 
     if (type == SWORD)
         weapon_scale = 3.0f;
+    else if (type == IMPULSE_GRENADE)
+        weapon_scale = 0.65f;
 
     visual->model.scale(weapon_scale);
 
@@ -86,8 +92,7 @@ std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
 
         const std::string folder_name = entry.path().filename().string();
         const std::filesystem::path model_path = entry.path() / "model" / "model.obj";
-        const std::filesystem::path icon_path = entry.path() / "icon.png";
-        if (!std::filesystem::is_regular_file(model_path) || !std::filesystem::is_regular_file(icon_path))
+        if (!std::filesystem::is_regular_file(model_path))
             continue;
 
         if (folder_name == "double_jumper")
@@ -96,6 +101,8 @@ std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
             available_types.push_back(SWORD);
         else if (folder_name == "fireball_wand")
             available_types.push_back(FIREBALL_WAND);
+        else if (folder_name == "impulse grenade")
+            available_types.push_back(IMPULSE_GRENADE);
         else
             std::cerr << "[WARNING] Weapon folder has no gameplay type: "
                 << entry.path().string() << std::endl;

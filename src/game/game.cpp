@@ -1380,6 +1380,23 @@ void Game::renderHUD()
 	renderWeaponSlot(player2_slot2_x, slot_y, slot_size,
 		player2 ? player2->weapon_slots[1] : nullptr);
 
+	const float split_width = (window_width - LINE_WIDTH) * 0.5f;
+	const float player1_center_x = split_width * 0.5f;
+	const float player2_center_x = split_width + LINE_WIDTH + split_width * 0.5f;
+	auto renderImpulseValue = [slot_y, slot_size](Player* player, float center_x) {
+		if (!player)
+			return;
+
+		const float text_scale = slot_size / 16.0f;
+		const std::string text = std::to_string(static_cast<int>(std::lround(player->impulse_factor)));
+		const float text_width = static_cast<float>(text.length()) * 6.0f * text_scale;
+		const float text_x = center_x - text_width * 0.5f;
+		drawText(text_x + 1.0f, slot_y + 1.0f, text, Vector3(0.0f, 0.0f, 0.0f), text_scale);
+		drawText(text_x, slot_y, text, Vector3(1.0f, 0.85f, 0.25f), text_scale);
+	};
+	renderImpulseValue(player1, player1_center_x);
+	renderImpulseValue(player2, player2_center_x);
+
 	glPopMatrix();
 	glMatrixMode(GL_PROJECTION);
 	glPopMatrix();
