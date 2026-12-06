@@ -1,9 +1,12 @@
 #include "game.h"
 #include "scene_parser/scene_parser.h"
 #include "framework/animation.h"
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <map>
+#include <random>
 #include <tuple>
 
 #define LINE_WIDTH 4
@@ -12,6 +15,73 @@ float angle = 0;
 float mouse_speed = 100.0f;
 
 Game* Game::instance = NULL;
+
+namespace
+{
+	std::string normalizeMapName(std::string name)
+	{
+		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
+			if (c == ' ' || c == '-')
+				return '_';
+			return static_cast<char>(std::tolower(c));
+		});
+		return name;
+	}
+
+	std::vector<std::string> discoverMapScenes()
+	{
+		const std::filesystem::path maps_directory("data/maps");
+		std::vector<std::string> discovered_maps;
+
+		if (!std::filesystem::exists(maps_directory) || !std::filesystem::is_directory(maps_directory)) {
+			std::cerr << "[ERROR] Map directory not found: " << maps_directory.string() << std::endl;
+			return discovered_maps;
+		}
+
+		for (const auto& map_directory : std::filesystem::directory_iterator(maps_directory)) {
+			if (!map_directory.is_directory())
+				continue;
+
+			std::vector<std::filesystem::path> scene_files;
+			for (const auto& entry : std::filesystem::recursive_directory_iterator(map_directory.path())) {
+				if (!entry.is_regular_file())
+					continue;
+
+				if (normalizeMapName(entry.path().extension().string()) == ".scene")
+					scene_files.push_back(entry.path());
+			}
+
+			if (scene_files.empty())
+				continue;
+
+			const std::string expected_name = normalizeMapName(map_directory.path().filename().string());
+			std::vector<std::filesystem::path> matching_scenes;
+			for (const auto& scene_file : scene_files) {
+				if (normalizeMapName(scene_file.stem().string()) == expected_name)
+					matching_scenes.push_back(scene_file);
+			}
+
+			if (matching_scenes.size() == 1) {
+				discovered_maps.push_back(matching_scenes.front().string());
+			}
+			else if (matching_scenes.size() > 1) {
+				std::cerr << "[WARNING] Multiple scenes match map folder "
+					<< map_directory.path().string() << "; skipping it" << std::endl;
+			}
+			else if (scene_files.size() == 1) {
+				discovered_maps.push_back(scene_files.front().string());
+			}
+			else {
+				std::cerr << "[WARNING] Multiple scenes found in map folder "
+					<< map_directory.path().string()
+					<< " without a name matching the folder; skipping it" << std::endl;
+			}
+		}
+
+		std::sort(discovered_maps.begin(), discovered_maps.end());
+		return discovered_maps;
+	}
+}
 
 bool Game::transferSkinningDataByPosition(Mesh* target, const Mesh* source)
 {
@@ -183,12 +253,19 @@ void Game::renderMapPreview()
 
 void Game::initMapSelect()
 {
+	map_files = discoverMapScenes();
+	selected_map = 0;
+	if (map_files.empty()) {
+		std::cerr << "[ERROR] No map scenes found in data/maps" << std::endl;
+		game_state = TITLE;
+		return;
+	}
+
 	map_select_background = Texture::Get("data/textures/title_background3.png");
 	left_arrow = new Button(20, 250, 30, 30, Texture::Get("data/textures/left_arrow.png") );
 	right_arrow = new Button(window_width - 50, 250, 30, 30, Texture::Get("data/textures/right_arrow.png"));
 	play_map_button = new Button(window_width / 6, window_height / 2, 200, 70, Texture::Get("data/textures/start_button2.png"));
 
-	selected_map = 0;
 	loadMapPreview(map_files[selected_map].c_str());
 }
 
@@ -286,10 +363,25 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 10: skinning transferido" << std::endl;
 
-	player1 = new Player(Vector3(-3, 0, 0), player_mesh);
+	Vector3 player1_start(-3, 0, 0);
+	Vector3 player2_start(3, 0, 0);
+	if (player_spawn_points.size() >= 2) {
+		std::vector<Vector3> shuffled_spawns = player_spawn_points;
+		std::random_device random_device;
+		std::mt19937 random_engine(random_device());
+		std::shuffle(shuffled_spawns.begin(), shuffled_spawns.end(), random_engine);
+		player1_start = shuffled_spawns[0];
+		player2_start = shuffled_spawns[1];
+	}
+	else {
+		std::cerr << "[WARNING] Fewer than two player spawns found; using default positions"
+			<< std::endl;
+	}
+
+	player1 = new Player(player1_start, player_mesh);
 	std::cout << "BATTLE 11: player1 creado" << std::endl;
 
-	player2 = new Player(Vector3(3, 0, 0), player2_mesh);
+	player2 = new Player(player2_start, player2_mesh);
 	std::cout << "BATTLE 12: player2 creado" << std::endl;
 
 	world->root->addChild(player1);
@@ -341,6 +433,7 @@ bool Game::loadMap(const char* scene_filepath)
 		std::cerr << "[ERROR] Failed to load the map: " << scene_filepath << std::endl;
 		return false;
 	}
+	player_spawn_points = parser.player_spawn_points;
 
 	glDisable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 

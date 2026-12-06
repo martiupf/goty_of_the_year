@@ -51,6 +51,7 @@ public:
 
 	bool loadTGA(const char* filename);
 	bool loadPNG(const char* filename, bool flip_y = false);
+	bool loadJPEG(const char* filename);
 	bool saveTGA(const char* filename, bool flip_y = true);
 };
 

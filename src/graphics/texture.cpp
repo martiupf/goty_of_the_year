@@ -3,12 +3,18 @@
 #include <iostream> //to output
 #include <cmath>
 #include <cassert>
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
 
 #include "fbo.h"
 #include "framework/utils.h"
 #include "mesh.h"
 #include "shader.h"
 #include "framework/extra/picopng.h"
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "framework/extra/stb_image.h"
 
 //bilinear interpolation
 Color Image::getPixelInterpolated(float x, float y, bool repeat) {
@@ -179,8 +185,10 @@ Texture* Texture::Get(const char* filename, bool mipmaps, bool wrap)
 
 bool Texture::load(const char* filename, bool mipmaps, bool wrap, unsigned int type)
 {
-	std::string str = filename;
-	std::string ext = str.substr(str.size() - 4, 4);
+	std::string ext = std::filesystem::path(filename).extension().string();
+	std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) {
+		return static_cast<char>(std::tolower(c));
+	});
 	Image* image = NULL;
 	long time = getTime();
 
@@ -189,10 +197,12 @@ bool Texture::load(const char* filename, bool mipmaps, bool wrap, unsigned int t
 	image = new Image();
 	bool found = false;
 
-	if (ext == ".tga" || ext == ".TGA")
+	if (ext == ".tga")
 		found = image->loadTGA(filename);
-	else if (ext == ".png" || ext == ".PNG")
+	else if (ext == ".png")
 		found = image->loadPNG(filename, false);
+	else if (ext == ".jpg" || ext == ".jpeg")
+		found = image->loadJPEG(filename);
 	else
 	{
 		std::cout << "[ERROR]: unsupported format" << std::endl;
@@ -237,18 +247,22 @@ bool Texture::loadCubemap(const char* name, std::vector<std::string> faces, bool
 
 	for (unsigned int i = 0; i < faces.size(); i++)
 	{
-		std::string str = faces[i].c_str();
-		std::string ext = str.substr(str.size() - 4, 4);
+		std::string ext = std::filesystem::path(faces[i]).extension().string();
+		std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) {
+			return static_cast<char>(std::tolower(c));
+		});
 
 		std::cout << " + Cubemap Face loading: " << faces[i].c_str() << "\n";
 
 		image = new Image();
 		bool found = false;
 
-		if (ext == ".tga" || ext == ".TGA")
+		if (ext == ".tga")
 			found = image->loadTGA(faces[i].c_str());
-		else if (ext == ".png" || ext == ".PNG")
+		else if (ext == ".png")
 			found = image->loadPNG(faces[i].c_str(), true);
+		else if (ext == ".jpg" || ext == ".jpeg")
+			found = image->loadJPEG(faces[i].c_str());
 		else
 		{
 			std::cout << "[ERROR]: unsupported format" << std::endl;
@@ -670,6 +684,29 @@ bool Image::loadPNG(const char* filename, bool flip_y)
 	if (flip_y)
 		flipY();
 
+	return true;
+}
+
+bool Image::loadJPEG(const char* filename)
+{
+	int image_width = 0;
+	int image_height = 0;
+	stbi_uc* decoded = stbi_load(filename, &image_width, &image_height, nullptr, 3);
+	if (!decoded)
+		return false;
+
+	const size_t image_size = static_cast<size_t>(image_width) * image_height * 3;
+	Uint8* rgb_data = new Uint8[image_size];
+	memcpy(rgb_data, decoded, image_size);
+	stbi_image_free(decoded);
+
+	if (data)
+		delete[] data;
+
+	data = rgb_data;
+	width = static_cast<unsigned int>(image_width);
+	height = static_cast<unsigned int>(image_height);
+	bytes_per_pixel = 3;
 	return true;
 }
 

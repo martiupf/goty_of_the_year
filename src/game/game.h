@@ -66,6 +66,7 @@ public:
 	Player* player2 = nullptr;
 	float cam2_yaw = 0.0f;
 	float cam2_pitch = 0.5f;
+	std::vector<Vector3> player_spawn_points;
 	CameraMode camera_mode;
 
 	//some vars
@@ -105,11 +106,7 @@ public:
 	Vector3 preview_center = Vector3(0, 0, 0);
 
 	int selected_map = 0;
-	std::vector<std::string> map_files = {
-		"data/maps/battlefield/battlefield.scene",
-		"data/maps/kirbo/kirbo.scene",
-		"data/maps/space arena/arena_circular.scene",
-	};
+	std::vector<std::string> map_files;
 
 
 	Game( int window_width, int window_height, SDL_Window* window );

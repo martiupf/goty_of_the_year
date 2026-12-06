@@ -42,7 +42,7 @@ public:
 	const float PUNCH_RECOVERY = 0.5f;
 	const float PUNCH_DAMAGE = 10.0f;
 	const float FIREBALL_COOLDOWN = 0.5f;
-	static constexpr float DEADZONE_Y = -20.0f;
+	static constexpr float DEADZONE_Y = -50.0f;
 
 	float sword_time = 0.0f;
 	float sword_cooldown = 0.0f;

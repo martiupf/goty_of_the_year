@@ -500,6 +500,7 @@ void Player::render(Camera* camera)
         float x1 = cosf(a1) * cap.radius, z1 = sinf(a1) * cap.radius;
 
         // Anillo inferior
+        // Anillo inferior
         glVertex3f(cap.bottom.x + x0, cap.bottom.y, cap.bottom.z + z0);
         glVertex3f(cap.bottom.x + x1, cap.bottom.y, cap.bottom.z + z1);
 

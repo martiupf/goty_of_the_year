@@ -15,6 +15,7 @@
 bool SceneParser::parse(const char* filename, Entity* root)
 {
     meshes_to_load.clear();
+    player_spawn_points.clear();
 
     std::cout << " + Scene loading: "
         << filename << "..." << std::endl;
@@ -51,6 +52,22 @@ bool SceneParser::parse(const char* filename, Entity* root)
 
         for (int t = 0; t < tokens.size() && t < 16; ++t) {
             model.m[t] = (float)atof(tokens[t].c_str());
+        }
+
+        std::string object_name_lower = mesh_name;
+        std::transform(
+            object_name_lower.begin(),
+            object_name_lower.end(),
+            object_name_lower.begin(),
+            [](unsigned char c) {
+                return (char)std::tolower(c);
+            }
+        );
+
+        if (object_name_lower.rfind("spawn_", 0) == 0) {
+            if (object_name_lower.rfind("spawn_player", 0) == 0)
+                player_spawn_points.push_back(Vector3(model.m[12], model.m[13], model.m[14]));
+            continue;
         }
 
         // Agrupar objetos que utilizan la misma malla.
