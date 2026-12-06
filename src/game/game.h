@@ -116,6 +116,8 @@ public:
 	Camera* victory_camera = nullptr;
 	Button* replay_button;
 	Button* return_title_button;
+	Texture* winner_title;
+	Texture* wins_title;
 
 	Vector3 preview_center = Vector3(0, 0, 0);
 
