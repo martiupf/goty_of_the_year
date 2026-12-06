@@ -6,6 +6,7 @@
 #include "game.h"
 #include "entityMesh.h"
 #include "impulseGrenade.h"
+#include "hammerProjectile.h"
 #include <cmath>
 #include <algorithm>
 
@@ -59,6 +60,11 @@ void Player::update(float delta_time)
         fireball_cooldown -= delta_time;
         if (fireball_cooldown < 0.0f)
             fireball_cooldown = 0.0f;
+    }
+    if (hammer_cooldown > 0.0f) {
+        hammer_cooldown -= delta_time;
+        if (hammer_cooldown < 0.0f)
+            hammer_cooldown = 0.0f;
     }
 
     if (dash_time > 0.0f) {
@@ -747,6 +753,19 @@ void Player::punch(int slot)
                 ImpulseGrenade* grenade = new ImpulseGrenade(spawn_pos, throw_velocity, this);
                 world->root->addChild(grenade);
                 active_impulse_grenades[slot] = grenade;
+            }
+        }
+
+        else if (weapon_slots[slot]->type == Weapon::HAMMER) {
+            if (hammer_cooldown <= 0.0f) {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.4f, 0.0f)
+                    + forward * 0.9f;
+                Vector3 throw_velocity = forward * 11.0f + Vector3(0.0f, 8.0f, 0.0f);
+
+                World::getInstance()->root->addChild(
+                    new HammerProjectile(spawn_pos, throw_velocity, forward, this));
+                hammer_cooldown = HAMMER_COOLDOWN;
             }
         }
 

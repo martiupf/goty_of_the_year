@@ -18,6 +18,8 @@ const char* getWeaponFolderName(Weapon::WeaponType type)
         return "sword";
     case Weapon::IMPULSE_GRENADE:
         return "impulse grenade";
+    case Weapon::HAMMER:
+        return "hammer";
     }
 
     return nullptr;
@@ -64,6 +66,8 @@ Weapon::Weapon(WeaponType type)
         weapon_scale = 3.0f;
     else if (type == IMPULSE_GRENADE)
         weapon_scale = 0.65f;
+    else if (type == HAMMER)
+        weapon_scale = 0.55f;
 
     visual->model.scale(weapon_scale);
 
@@ -102,6 +106,8 @@ std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
             available_types.push_back(FIREBALL_WAND);
         else if (folder_name == "impulse grenade")
             available_types.push_back(IMPULSE_GRENADE);
+        else if (folder_name == "hammer")
+            available_types.push_back(HAMMER);
         else
             std::cerr << "[WARNING] Weapon folder has no gameplay type: "
                 << entry.path().string() << std::endl;
