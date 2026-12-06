@@ -1,10 +1,9 @@
-# Blender 5.2.3 LTS MTL File: 'None'
+# Blender 5.3.0 Release Candidate MTL File: 'None'
 # www.blender.org
 
 newmtl mtl_chr_prop1663_00
 Ns 201.339569
 Ka 0.114896 0.114896 0.114896
-Kd 0.800000 0.800000 0.800000
 Ks 0.500000 0.500000 0.500000
 Ke 0.000000 0.000000 0.000000
 Ni 1.500000

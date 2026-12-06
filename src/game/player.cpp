@@ -179,6 +179,14 @@ void Player::update(float delta_time)
             sword_animation_time = 0.0f;
     }
 
+    if (sword_windup_time > 0.0f) {
+        sword_windup_time -= delta_time;
+        if (sword_windup_time <= 0.0f) {
+            sword_windup_time = 0.0f;
+            sword_time = SWORD_DURATION;
+        }
+    }
+
     if (sword_time > 0.0f)
     {
         PunchOBB sword_obb = getSwordOBB();
@@ -761,10 +769,10 @@ PunchOBB Player::getSwordOBB()
     obb.forward = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
     obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
 
-    obb.half_extents = Vector3(0.4f, 0.5f, 1.7f);
+    obb.half_extents = Vector3(1.25f, 0.5f, 1.0f);
 
     Vector3 pos = model.getTranslation();
-    obb.center = pos + obb.forward * 1.6f + Vector3(0.0f, 1.1f, 0.0f);
+    obb.center = pos + obb.forward * 1.4f + Vector3(0.0f, 1.1f, 0.0f);
 
     return obb;
 }
@@ -841,10 +849,10 @@ void Player::swordAttack(int slot)
     if (weapon_slots[slot] == nullptr || weapon_slots[slot]->type != Weapon::SWORD)
         return;
 
-    if (sword_time > 0.0f || sword_cooldown > 0.0f)
+    if (sword_windup_time > 0.0f || sword_time > 0.0f || sword_cooldown > 0.0f)
         return;
 
-    sword_time = SWORD_DURATION;
+    sword_windup_time = SWORD_WINDUP_DURATION;
     sword_animation_time = SWORD_ANIMATION_DURATION;
     sword_hit_entities.clear();
 
