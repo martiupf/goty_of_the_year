@@ -1125,9 +1125,7 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 
 				game_state = BATTLE;
 
-				loadMap(map_files[selected_map].c_str());
-
-				initBattle(); // Lo adaptaremos a tu initBattle actual.
+				initBattle();
 
 				setMouseLocked(true);
 			}
