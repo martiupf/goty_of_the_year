@@ -7,6 +7,7 @@
 #include "entityMesh.h"
 #include "impulseGrenade.h"
 #include "hammerProjectile.h"
+#include "teleporterProjectile.h"
 #include <cmath>
 #include <algorithm>
 
@@ -776,6 +777,33 @@ void Player::punch(int slot)
             }
         }
 
+        else if (weapon_slots[slot]->type == Weapon::TELEPORTER) {
+            TeleporterProjectile* projectile = active_teleporter_projectiles[slot];
+            if (projectile) {
+                Vector3 destination = projectile->model.getTranslation();
+                destination.y += 0.5f;
+
+                active_teleporter_projectiles[slot] = nullptr;
+                projectile->destroy();
+
+                model.setTranslation(destination);
+                vertical_velocity = 0.0f;
+                knockback_vel = Vector3(0.0f, 0.0f, 0.0f);
+                dash_time = 0.0f;
+                is_jump_held = false;
+                is_grounded = false;
+            }
+            else {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f)
+                    + forward * 1.0f;
+                TeleporterProjectile* new_projectile = new TeleporterProjectile(
+                    spawn_pos, forward * 18.0f, this, slot);
+                World::getInstance()->root->addChild(new_projectile);
+                active_teleporter_projectiles[slot] = new_projectile;
+            }
+        }
+
         else if (weapon_slots[slot]->type == Weapon::SWORD
             || weapon_slots[slot]->type == Weapon::BASEBALL_BAT) {
             meleeWeaponAttack(slot);
@@ -871,6 +899,12 @@ void Player::applyBlastImpulse(Vector3 direction, float strength)
     jump_hold_time = MAX_JUMP_HOLD;
     dash_time = 0.0f;
     knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
+}
+
+void Player::clearTeleporterProjectile(TeleporterProjectile* projectile, int slot)
+{
+    if (slot >= 0 && slot < 2 && active_teleporter_projectiles[slot] == projectile)
+        active_teleporter_projectiles[slot] = nullptr;
 }
 
 bool Player::pickWeapon(Weapon* weapon, int slot)

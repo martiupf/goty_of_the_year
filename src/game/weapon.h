@@ -13,7 +13,8 @@ public:
         FIREBALL_WAND,
         IMPULSE_GRENADE,
         HAMMER,
-        BASEBALL_BAT
+        BASEBALL_BAT,
+        TELEPORTER
     };
 
     enum WeaponState {

@@ -22,6 +22,8 @@ const char* getWeaponFolderName(Weapon::WeaponType type)
         return "hammer";
     case Weapon::BASEBALL_BAT:
         return "baseball_bat";
+    case Weapon::TELEPORTER:
+        return "teleporter";
     }
 
     return nullptr;
@@ -112,6 +114,8 @@ std::vector<Weapon::WeaponType> Weapon::discoverAvailableTypes()
             available_types.push_back(HAMMER);
         else if (folder_name == "baseball_bat")
             available_types.push_back(BASEBALL_BAT);
+        else if (folder_name == "teleporter")
+            available_types.push_back(TELEPORTER);
         else
             std::cerr << "[WARNING] Weapon folder has no gameplay type: "
                 << entry.path().string() << std::endl;
