@@ -55,7 +55,8 @@ void Fireball::update(float delta_time)
             if (testCapsulevsAABB(map_entity->getCapsule(), my_aabb)) {
                 Player* target_player = dynamic_cast<Player*>(map_entity);
                 if (target_player) {
-                    target_player->takeDamage(damage); // Quita 10 de vida SIN applyKnockback
+                    target_player->takeDamage(damage);
+                    target_player->applyKnockback(direction);
                 }
                 if (parent) {
                     parent->removeChild(this);

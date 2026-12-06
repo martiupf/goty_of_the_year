@@ -5,6 +5,7 @@
 #include "world.h"
 #include "game.h"
 #include "entityMesh.h"
+#include "impulseGrenade.h"
 #include <cmath>
 #include <algorithm>
 
@@ -342,7 +343,7 @@ void Player::move(Vector3 direction, float delta_time) {
     tryMoveAxis(Vector3(0.0f, 0.0f, movement.z), allowed_step);
 
     //interpolacion del giro
-    if (punch_time <= 0.0f && sword_animation_time <= 0.0f) {
+    if (punch_time <= 0.0f && sword_windup_time <= 0.0f && sword_time <= 0.0f) {
         float diff = target_yaw - current_yaw;
         while (diff > 3.14159265f)  diff -= 6.28318530f;
         while (diff < -3.14159265f) diff += 6.28318530f;
@@ -727,6 +728,28 @@ void Player::punch(int slot)
             }
         }
 
+        else if (weapon_slots[slot]->type == Weapon::IMPULSE_GRENADE) {
+            if (active_impulse_grenades[slot]) {
+                active_impulse_grenades[slot]->detonate();
+                active_impulse_grenades[slot] = nullptr;
+
+                Weapon* grenade_weapon = weapon_slots[slot];
+                weapon_slots[slot] = nullptr;
+                removeChild(grenade_weapon);
+                delete grenade_weapon;
+            }
+            else {
+                Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
+                Vector3 spawn_pos = model.getTranslation() + Vector3(0.0f, 1.2f, 0.0f) + forward * 1.0f;
+                Vector3 throw_velocity = forward * 18.0f;
+
+                World* world = World::getInstance();
+                ImpulseGrenade* grenade = new ImpulseGrenade(spawn_pos, throw_velocity, this);
+                world->root->addChild(grenade);
+                active_impulse_grenades[slot] = grenade;
+            }
+        }
+
         else if (weapon_slots[slot]->type == Weapon::SWORD) {
             swordAttack(slot);
         }
@@ -806,6 +829,23 @@ void Player::applyKnockback(Vector3 direction)
     knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
 }
 
+void Player::applyBlastImpulse(Vector3 direction, float strength)
+{
+    strength = std::max(0.0f, std::min(strength, 1.0f));
+    const float impulse_ratio = std::max(0.0f, impulse_factor / 100.0f);
+    direction.y = 0.0f;
+    if (direction.length() > 0.001f)
+        direction.normalize();
+
+    knockback_vel = direction * ((55.0f + 45.0f * impulse_ratio) * strength);
+    vertical_velocity = (26.0f + 8.0f * impulse_ratio) * strength;
+    is_grounded = false;
+    is_jump_held = false;
+    jump_hold_time = MAX_JUMP_HOLD;
+    dash_time = 0.0f;
+    knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
+}
+
 bool Player::pickWeapon(Weapon* weapon, int slot)
 {
     if (!weapon || slot < 0 || slot > 1)
@@ -826,6 +866,8 @@ bool Player::pickWeapon(Weapon* weapon, int slot)
 void Player::dropWeapon(int slot)
 {
     if (slot < 0 || slot > 1 || !weapon_slots[slot])
+        return;
+    if (active_impulse_grenades[slot])
         return;
 
     Weapon* weapon = weapon_slots[slot];
