@@ -11,7 +11,8 @@ public:
         DOUBLE_JUMPER,
         SWORD,
         FIREBALL_WAND,
-        IMPULSE_GRENADE
+        IMPULSE_GRENADE,
+        HAMMER
     };
 
     enum WeaponState {
