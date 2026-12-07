@@ -801,7 +801,6 @@ void Game::renderScene(Camera* camera)
 		glEnable(GL_DEPTH_TEST);
 	}
 	World::getInstance()->render(camera);
-	drawGrid();
 }
 
 void Game::render(void)
