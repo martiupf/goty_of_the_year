@@ -441,8 +441,8 @@ void Game::initBattle() {
 void Game::initVictoryScreen()
 {
 	victory_background = Texture::Get("data/textures/title_background4.png");
-	replay_button = new Button(window_width / 2.0f - 400.0f, window_height - 100, 300, 60, Texture::Get("data/textures/start_button2.png"));
-	return_title_button = new Button(window_width / 2.0f + 50.0f, window_height - 100, 300, 60, Texture::Get("data/textures/start_button2.png"));
+	replay_button = new Button(window_width / 2.0f - 350.0f, window_height - 100, 300, 60, Texture::Get("data/textures/playagain_button.png"));
+	return_title_button = new Button(window_width / 2.0f + 50.0f, window_height - 100, 300, 60, Texture::Get("data/textures/mapselect_button.png"));
 
 	Material material;
 
