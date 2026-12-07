@@ -987,6 +987,9 @@ void Game::update(double seconds_elapsed)
 	angle += (float)seconds_elapsed * 10.0f;
 
 	if (camera_mode == FREE_CAMERA) {
+		player2_dash_trigger_held = Input::gamepads[0].connected
+			&& Input::gamepads[0].axis[TRIGGER_RIGHT] > 0.5f;
+
 		if (Input::isMousePressed(SDL_BUTTON_LEFT) || mouse_locked)
 		{
 			camera1->rotate(Input::mouse_delta.x * 0.005f, Vector3(0.0f, -1.0f, 0.0f));
@@ -1073,14 +1076,23 @@ void Game::update(double seconds_elapsed)
 			if (fabs(axis_x) > deadzone) input2_x = -axis_x;
 
 
-			if (Input::gamepads[0].button[A_BUTTON]) {
+			const bool left_trigger_pressed = Input::gamepads[0].axis[TRIGGER_LEFT] > 0.5f;
+			if (Input::gamepads[0].button[A_BUTTON] || left_trigger_pressed) {
 				player2->jump(seconds_elapsed);
 				player2->jump_pressed = true;
 			}
 			else {
 				player2->stopJump();
 				player2->jump_pressed = false;
-			};
+			}
+
+			const bool right_trigger_pressed = Input::gamepads[0].axis[TRIGGER_RIGHT] > 0.5f;
+			if (right_trigger_pressed && !player2_dash_trigger_held)
+				player2->dash();
+			player2_dash_trigger_held = right_trigger_pressed;
+		}
+		else {
+			player2_dash_trigger_held = false;
 		}
 
 		Vector3 forward2(-sinf(cam2_yaw), 0.0f, cosf(cam2_yaw));
@@ -1228,23 +1240,29 @@ void Game::onMouseWheel(SDL_MouseWheelEvent event)
 }
 
 void Game::onGamepadButtonDown(SDL_JoyButtonEvent event) {
+	if (camera_mode != THIRD_PERSON || !player2)
+		return;
+
+	const bool drop_modifier_pressed = Input::isButtonPressed(BACK_BUTTON);
 	switch (event.button)
 	{
 	case B_BUTTON:
-		if (camera_mode == THIRD_PERSON) {
-			player2->dash();
-			break;
-		}
+		player2->dash();
+		break;
 	case X_BUTTON:
-		if (camera_mode == THIRD_PERSON) {
+	case LB_BUTTON:
+		if (drop_modifier_pressed)
+			player2->dropWeapon(0);
+		else
 			player2->punch(0);
-			break;
-		}
+		break;
 	case Y_BUTTON:
-		if (camera_mode == THIRD_PERSON) {
+	case RB_BUTTON:
+		if (drop_modifier_pressed)
+			player2->dropWeapon(1);
+		else
 			player2->punch(1);
-			break;
-		}
+		break;
 	}
 }
 void Game::onGamepadButtonUp(SDL_JoyButtonEvent event) {}
