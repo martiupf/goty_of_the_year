@@ -947,7 +947,7 @@ bool Player::pickWeapon(Weapon* weapon, int slot)
     }
 
     weapon_slots[slot] = weapon;
-    weapon->equip(this, slot);
+    weapon->equip(this);
     return true;
 }
 
@@ -985,6 +985,7 @@ void Player::meleeWeaponAttack(int slot)
         return;
 
     active_melee_weapon_type = weapon_slots[slot]->type;
+    active_melee_weapon_slot = slot;
     sword_windup_time = active_melee_weapon_type == Weapon::BASEBALL_BAT
         ? BASEBALL_BAT_WINDUP_DURATION
         : SWORD_WINDUP_DURATION;

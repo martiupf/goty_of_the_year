@@ -6,6 +6,18 @@
 #include <iostream>
 
 namespace {
+bool isActiveMeleeWeapon(const Weapon* weapon, const Player* owner)
+{
+    if (!weapon || !owner || (weapon->type != Weapon::SWORD && weapon->type != Weapon::BASEBALL_BAT))
+        return false;
+
+    const int slot = owner->active_melee_weapon_slot;
+    return slot >= 0 && slot < 2
+        && owner->weapon_slots[slot] == weapon
+        && owner->active_melee_weapon_type == weapon->type
+        && owner->sword_time > 0.0f;
+}
+
 const char* getWeaponFolderName(Weapon::WeaponType type)
 {
     switch (type)
@@ -65,7 +77,6 @@ Weapon::Weapon(WeaponType type)
     visual->is_collidable = false;
 
     float weapon_scale = 1.0f;
-
     if (type == SWORD || type == BASEBALL_BAT)
         weapon_scale = 3.0f;
     else if (type == IMPULSE_GRENADE)
@@ -144,6 +155,7 @@ void Weapon::setOnGround(Vector3 position, Vector3 initial_velocity, int spawn_p
     state = ON_GROUND;
     velocity = initial_velocity;
     this->spawn_point_index = spawn_point_index;
+    model.setIdentity();
     model.setTranslation(position);
     if (visual) {
         visual->cast_shadows = true;
@@ -154,6 +166,38 @@ void Weapon::setOnGround(Vector3 position, Vector3 initial_velocity, int spawn_p
 void Weapon::update(float delta_time)
 {
     if (state != ON_GROUND) {
+        Player* owner = dynamic_cast<Player*>(parent);
+        if (isActiveMeleeWeapon(this, owner)) {
+            Vector3 grip_point;
+            if (visual && visual->mesh) {
+                grip_point = Vector3(
+                    (visual->mesh->aabb_min.x + visual->mesh->aabb_max.x) * 0.5f,
+                    visual->mesh->aabb_min.y,
+                    (visual->mesh->aabb_min.z + visual->mesh->aabb_max.z) * 0.5f);
+            }
+
+            Matrix44 grip_offset;
+            grip_offset.setTranslation(grip_point * -3.0f);
+
+            const float attack_duration = type == BASEBALL_BAT
+                ? owner->BASEBALL_BAT_DURATION
+                : owner->SWORD_DURATION;
+            const float progress = clamp(1.0f - owner->sword_time / attack_duration);
+
+            Matrix44 horizontal_orientation;
+            horizontal_orientation.setRotation(-PI * 0.5f, Vector3(1.0f, 0.0f, 0.0f));
+
+            Matrix44 swing_rotation;
+            swing_rotation.setRotation(PI * 0.5f - PI * progress,
+                Vector3(0.0f, 1.0f, 0.0f));
+
+            Matrix44 fixed_pivot;
+            fixed_pivot.setTranslation(Vector3(-0.35f, 1.25f, 0.15f));
+            model = grip_offset * horizontal_orientation * swing_rotation * fixed_pivot;
+        }
+        else {
+            model.setIdentity();
+        }
         Entity::update(delta_time);
         return;
     }
@@ -230,7 +274,7 @@ void Weapon::update(float delta_time)
     Entity::update(delta_time);
 }
 
-void Weapon::equip(Entity* owner, int slot)
+void Weapon::equip(Entity* owner)
 {
     state = EQUIPPED;
     spawn_point_index = -1;
@@ -245,8 +289,14 @@ void Weapon::equip(Entity* owner, int slot)
 
 void Weapon::render(Camera* camera)
 {
-    if (state == EQUIPPED)
+    if (state == EQUIPPED) {
+        Player* owner = dynamic_cast<Player*>(parent);
+        if (!isActiveMeleeWeapon(this, owner))
+            return;
+
+        Entity::render(camera);
         return;
+    }
 
     Entity::render(camera);
 

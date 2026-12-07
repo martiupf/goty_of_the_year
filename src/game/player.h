@@ -69,6 +69,7 @@ public:
 	const float BASEBALL_BAT_RECOVERY = 0.45f;
 	const float BASEBALL_BAT_DAMAGE = 20.0f;
 	Weapon::WeaponType active_melee_weapon_type = Weapon::SWORD;
+	int active_melee_weapon_slot = -1;
 
 	const float MAX_JUMP_HOLD = 0.22f;
 	const float JUMP_SPEED = 13.0f;

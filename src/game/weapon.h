@@ -36,7 +36,7 @@ public:
 
     void setOnGround(Vector3 position, Vector3 initial_velocity = Vector3(0.0f, 0.0f, 0.0f),
         int spawn_point_index = -1);
-    void equip(Entity* owner, int slot);
+    void equip(Entity* owner);
     void update(float delta_time) override;
     void render(Camera* camera) override;
 };
