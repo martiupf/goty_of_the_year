@@ -73,7 +73,7 @@ public:
 	std::vector<Vector3> player_spawn_points;
 	std::vector<Vector3> weapon_spawn_points;
 	std::vector<Weapon::WeaponType> available_weapon_types;
-	float weapon_spawn_timer = 1.0f;
+	float weapon_spawn_timer = 5.0f;
 	std::mt19937 weapon_random_engine{ std::random_device{}() };
 	CameraMode camera_mode;
 

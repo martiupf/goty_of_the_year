@@ -861,7 +861,7 @@ PunchOBB Player::getPunchOBB()
     obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
 
     // Un poco más ancha (X), alta (Y) y larga (Z)
-    obb.half_extents = Vector3(0.6f, 0.6f, 1.2f);
+    obb.half_extents = Vector3(0.84f, 0.6f, 1.2f);
 
     Vector3 pos = model.getTranslation();
     // Centrada delante del personaje a la altura del torso (sin desfase en Z global)
@@ -877,10 +877,13 @@ PunchOBB Player::getSwordOBB()
     obb.forward = Vector3(-sinf(current_yaw), 0.0f, cosf(current_yaw));
     obb.right = Vector3(cosf(current_yaw), 0.0f, sinf(current_yaw));
 
-    obb.half_extents = Vector3(1.25f, 0.5f, 1.0f);
+    const bool is_sword = active_melee_weapon_type == Weapon::SWORD;
+    const float forward_extent = is_sword ? 1.5f : 1.0f;
+    const float forward_offset = is_sword ? 1.9f : 1.4f;
+    obb.half_extents = Vector3(1.875f, 0.5f, forward_extent);
 
     Vector3 pos = model.getTranslation();
-    obb.center = pos + obb.forward * 1.4f + Vector3(0.0f, 1.1f, 0.0f);
+    obb.center = pos + obb.forward * forward_offset + Vector3(0.0f, 1.1f, 0.0f);
 
     return obb;
 }
@@ -893,7 +896,7 @@ void Player::applyKnockback(Vector3 direction, float weapon_impulse_factor)
     float base_horizontal = 25.0f;
     float bonus_horizontal = 75.0f;
     float base_vertical = 4.0f;
-    float bonus_vertical = 6.0f;
+    float bonus_vertical = 3.0f;
 
     float horizontal_force = weapon_scale * (base_horizontal + bonus_horizontal * impulse_ratio);
     float vertical_force = weapon_scale * (base_vertical + bonus_vertical * impulse_ratio);

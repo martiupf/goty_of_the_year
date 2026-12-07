@@ -4,8 +4,11 @@
 #include "collider.h"
 #include <filesystem>
 #include <iostream>
+#include <cstdint>
 
 namespace {
+std::uint64_t next_ground_spawn_order = 0;
+
 bool isActiveMeleeWeapon(const Weapon* weapon, const Player* owner)
 {
     if (!weapon || !owner || (weapon->type != Weapon::SWORD && weapon->type != Weapon::BASEBALL_BAT))
@@ -155,6 +158,7 @@ void Weapon::setOnGround(Vector3 position, Vector3 initial_velocity, int spawn_p
     state = ON_GROUND;
     velocity = initial_velocity;
     this->spawn_point_index = spawn_point_index;
+    ground_spawn_order = next_ground_spawn_order++;
     model.setIdentity();
     model.setTranslation(position);
     if (visual) {

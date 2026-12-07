@@ -2,6 +2,7 @@
 
 #include "framework/entities/entity.h"
 #include "game/entityMesh.h"
+#include <cstdint>
 
 
 class Weapon : public Entity {
@@ -27,6 +28,7 @@ public:
     WeaponType type;
     WeaponState state = ON_GROUND;
     int spawn_point_index = -1;
+    std::uint64_t ground_spawn_order = 0;
     EntityMesh* visual = nullptr;
     Vector3 velocity = Vector3(0.0f, 0.0f, 0.0f);
 

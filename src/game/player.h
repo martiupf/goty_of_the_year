@@ -53,15 +53,10 @@ public:
 	static constexpr float PUNCH_IMPULSE_FACTOR = 0.35f;
 	const float FIREBALL_COOLDOWN = 0.3f;
 	const float HAMMER_COOLDOWN = 0.7f;
-<<<<<<< HEAD
-	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.6f;
-	static constexpr float HAMMER_IMPULSE_FACTOR = 0.55f;
-	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 0.7f;
-=======
-	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.5f;
+
+	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.3f;
 	static constexpr float HAMMER_IMPULSE_FACTOR = 0.7f;
-	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 1.5f;
->>>>>>> b43314732006c11bb6b96a3d797d8593dbbc83ae
+	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 4.0f;
 	static constexpr float DEADZONE_Y = -50.0f;
 
 	float sword_time = 0.0f;
@@ -69,10 +64,10 @@ public:
 	float sword_cooldown = 0.0f;
 	float sword_animation_time = 0.0f;
 	const float SWORD_ANIMATION_DURATION = 0.8f;
-	const float SWORD_WINDUP_DURATION = 0.6f;
+	const float SWORD_WINDUP_DURATION = 0.4f;
 	const float SWORD_DURATION = 0.35f;
 	const float SWORD_RECOVERY = 0.45f;
-	const float SWORD_DAMAGE = 10.0f;
+	const float SWORD_DAMAGE = 13.0f;
 	static constexpr float SWORD_IMPULSE_FACTOR = 0.3f;
 	const float BASEBALL_BAT_ANIMATION_DURATION = 0.8f;
 	const float BASEBALL_BAT_WINDUP_DURATION = 0.6f;

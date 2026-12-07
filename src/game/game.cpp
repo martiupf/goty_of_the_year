@@ -18,8 +18,8 @@ Game* Game::instance = NULL;
 
 namespace
 {
-	constexpr float WEAPON_SPAWN_INTERVAL = 1.0f;
-	constexpr size_t MAX_GROUND_WEAPONS = 5;
+	constexpr float WEAPON_SPAWN_INTERVAL = 5.0f;
+	constexpr size_t MAX_GROUND_WEAPONS = 4;
 
 	std::string normalizeMapName(std::string name)
 	{
@@ -484,6 +484,7 @@ void Game::updateWeaponSpawning(float delta_time)
 		return;
 
 	size_t ground_weapon_count = 0;
+	std::vector<Weapon*> ground_weapons;
 	std::vector<size_t> free_spawn_indices;
 	std::vector<bool> occupied_spawns(weapon_spawn_points.size(), false);
 
@@ -493,13 +494,29 @@ void Game::updateWeaponSpawning(float delta_time)
 			continue;
 
 		++ground_weapon_count;
+		ground_weapons.push_back(weapon);
 		if (weapon->spawn_point_index >= 0
 			&& static_cast<size_t>(weapon->spawn_point_index) < occupied_spawns.size())
 			occupied_spawns[weapon->spawn_point_index] = true;
 	}
 
-	if (ground_weapon_count >= MAX_GROUND_WEAPONS)
-		return;
+	while (ground_weapon_count >= MAX_GROUND_WEAPONS) {
+		auto oldest_weapon = std::min_element(ground_weapons.begin(), ground_weapons.end(),
+			[](const Weapon* a, const Weapon* b) {
+				return a->ground_spawn_order < b->ground_spawn_order;
+			});
+		if (oldest_weapon == ground_weapons.end())
+			break;
+
+		Weapon* weapon = *oldest_weapon;
+		if (weapon->spawn_point_index >= 0
+			&& static_cast<size_t>(weapon->spawn_point_index) < occupied_spawns.size())
+			occupied_spawns[weapon->spawn_point_index] = false;
+		world->root->removeChild(weapon);
+		delete weapon;
+		ground_weapons.erase(oldest_weapon);
+		--ground_weapon_count;
+	}
 
 	for (size_t i = 0; i < occupied_spawns.size(); ++i)
 		if (!occupied_spawns[i])
