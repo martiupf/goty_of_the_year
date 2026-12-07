@@ -115,7 +115,6 @@ bool testOBBvsCapsule(const PunchOBB& obb, const Capsule& cap)
 
 bool testCapsulevsCapsule(const Capsule& a, const Capsule& b)
 {
-    // Distancia vertical mínima entre los dos segmentos [bottom.y, top.y]
     float dy = 0.0f;
     if (a.top.y < b.bottom.y) dy = b.bottom.y - a.top.y;
     else if (b.top.y < a.bottom.y) dy = a.bottom.y - b.top.y;

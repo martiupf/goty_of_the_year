@@ -14,7 +14,7 @@ Fireball::Fireball(Vector3 start_pos, Vector3 dir, Player* owner_player)
     }
     direction = dir;
 
-    is_collidable = false; // Para no bloquear el movimiento físico de los jugadores
+    is_collidable = false;
     collider_type = ColliderType::AABB_BOX;
     local_aabb.min = Vector3(-0.35f, -0.35f, -0.35f);
     local_aabb.max = Vector3(0.35f, 0.35f, 0.35f);
@@ -31,7 +31,6 @@ Fireball::Fireball(Vector3 start_pos, Vector3 dir, Player* owner_player)
 
 void Fireball::update(float delta_time)
 {
-    // 1. Temporizador de 5 segundos
     lifetime -= delta_time;
     if (lifetime <= 0.0f) {
         if (parent) {
@@ -40,11 +39,9 @@ void Fireball::update(float delta_time)
         return;
     }
 
-    // 2. Movimiento hacia adelante a velocidad constante
     Vector3 pos = model.getTranslation();
     model.setTranslation(pos + direction * speed * delta_time);
 
-    // 3. Comprobar colisión con jugadores y escenario
     AABB my_aabb = getAABB();
 
     for (Entity* map_entity : World::getInstance()->root->children) {
@@ -112,7 +109,7 @@ void Fireball::render(Camera* camera)
 
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
-    glColor3f(1.0f, 0.5f, 0.0f); // Naranja
+    glColor3f(1.0f, 0.5f, 0.0f);
 
     glBegin(GL_LINES);
     for (int i = 0; i < 12; ++i) {

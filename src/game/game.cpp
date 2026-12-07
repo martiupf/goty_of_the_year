@@ -84,6 +84,25 @@ namespace
 		std::sort(discovered_maps.begin(), discovered_maps.end());
 		return discovered_maps;
 	}
+
+	void showLoadingScreen(int width, int height)
+	{
+		const std::string text = "Loading...";
+		const float scale = 2.5f;
+		const float text_width = static_cast<float>(text.length()) * 8.0f * scale;
+		GLint previous_draw_buffer = GL_BACK;
+
+		glGetIntegerv(GL_DRAW_BUFFER, &previous_draw_buffer);
+		glDrawBuffer(GL_FRONT);
+		glViewport(0, 0, width, height);
+		glUseProgram(0);
+		const float text_x = (width - text_width) * 0.5f;
+		const float text_y = 20.0f;
+		drawText(text_x + 2.0f, text_y + 2.0f, text, Vector3(0.0f, 0.0f, 0.0f), scale);
+		drawText(text_x, text_y, text, Vector3(1.0f, 1.0f, 1.0f), scale);
+		glFinish();
+		glDrawBuffer(previous_draw_buffer);
+	}
 }
 
 bool Game::transferSkinningDataByPosition(Mesh* target, const Mesh* source)
@@ -202,14 +221,12 @@ void checkBoneMap(Animation* animation)
 
 void Game::preloadGameAssets()
 {
-	// Modelos de jugadores
 	player1_mesh = Mesh::Get("data/mario/Untitled.obj");
 	player2_mesh = Mesh::Get("data/kevin/Untitled.obj");
 
 	if (!player1_mesh || !player2_mesh)
 		std::cout << "Error cargando los modelos de los jugadores" << std::endl;
 
-	// Modelos usados durante la partida
 	bool previous_use_binary = Mesh::use_binary;
 	Mesh::use_binary = false;
 	Mesh* animation_source_mesh = Mesh::Get("data/mario/running.MESH");
@@ -223,7 +240,6 @@ void Game::preloadGameAssets()
 
 	Mesh::Get("data/extra_models/fireball.obj");
 
-	// Animaciones
 	const char* animations[] = {
 		"data/mario/idle.skanim",
 		"data/mario/running.skanim",
@@ -245,7 +261,6 @@ void Game::preloadGameAssets()
 	Shader::Get("data/shaders/animated.vs", "data/shaders/light.fs");
 	Shader::Get("data/shaders/skybox.vs", "data/shaders/skybox.fs");
 
-	// Mapas
 	map_files = discoverMapScenes();
 
 	for (const std::string& filename : map_files)
@@ -346,6 +361,8 @@ void Game::initMapSelect()
 }
 
 void Game::initBattle() {
+
+	showLoadingScreen(window_width, window_height);
 
 	std::cout << "BATTLE 1: entrando en initBattle" << std::endl;
 
@@ -699,7 +716,6 @@ void Game::renderShadowMap(void)
 
 	light_camera->lookAt(eye, target, up);
 
-	// Transformar las 8 esquinas del mapa al espacio vista de la luz
 	Vector3 corners[8] = {
 		Vector3(shadow_box_min.x, shadow_box_min.y, shadow_box_min.z),
 		Vector3(shadow_box_max.x, shadow_box_min.y, shadow_box_min.z),
@@ -954,7 +970,6 @@ void Game::render(void)
 	{
 		glViewport(0, 0, window_width, window_height);
 
-		// Dibujar el fondo y los botones en 2D
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_LIGHTING);
 		glDisable(GL_CULL_FACE);
@@ -984,7 +999,6 @@ void Game::render(void)
 
 		glMatrixMode(GL_MODELVIEW);
 
-		// Dibujar los dos Marios en 3D
 		glEnable(GL_DEPTH_TEST);
 		glEnable(GL_CULL_FACE);
 
@@ -1071,7 +1085,6 @@ void Game::update(double seconds_elapsed)
 			if (cam1_pitch < 0.05f) cam1_pitch = 0.05f;
 			if (cam1_pitch > 1.4f)  cam1_pitch = 1.4f;
 		}
-		// PLAYER 1 (movimiento relativo a cam1_yaw)
 		float input_z = 0.0f;
 		float input_x = 0.0f;
 
@@ -1080,11 +1093,9 @@ void Game::update(double seconds_elapsed)
 		if (Input::isKeyPressed(SDL_SCANCODE_A)) input_x += 1.0f;
 		if (Input::isKeyPressed(SDL_SCANCODE_D)) input_x -= 1.0f;
 
-		// Ejes horizontales de la cámara en el plano XZ
 		Vector3 forward(-sinf(cam1_yaw), 0.0f, cosf(cam1_yaw));
 		Vector3 left(cosf(cam1_yaw), 0.0f, sinf(cam1_yaw));
 
-		// Dirección final en coordenadas del mundo (se normaliza dentro de move)
 		Vector3 direction1 = (forward * input_z) + (left * input_x);
 
 		player1->move(direction1, seconds_elapsed);
@@ -1098,14 +1109,13 @@ void Game::update(double seconds_elapsed)
 			player1->jump_pressed = false;
 		}
 
-		// PLAYER 2 (movimiento relativo a cam2_yaw)
 		float input2_z = 0.0f;
 		float input2_x = 0.0f;
 
 		if (Input::gamepads[0].connected)
 		{
 			float deadzone = 0.2f;
-			float sensitivity = 2.5f; // radianes por segundo
+			float sensitivity = 2.5f;
 
 			float rx = Input::gamepads[0].axis[RIGHT_ANALOG_X];
 			float ry = Input::gamepads[0].axis[RIGHT_ANALOG_Y];
@@ -1401,7 +1411,6 @@ void Game::drawClippedBar(float x, float y, float full_w, float h, float clip_w,
 	float r_end, g_end, b_end;
 
 	if (!align_right) {
-		// Anclada a la izquierda: se vacía de derecha a izquierda
 		float t = clip_w / full_w;
 		x_start = x;
 		x_end = x + clip_w;
@@ -1415,7 +1424,6 @@ void Game::drawClippedBar(float x, float y, float full_w, float h, float clip_w,
 		b_end = b_left + (b_right - b_left) * t;
 	}
 	else {
-		// Anclada a la derecha (centro): se vacía de izquierda a derecha
 		float t = (full_w - clip_w) / full_w;
 		x_start = x + (full_w - clip_w);
 		x_end = x + full_w;
@@ -1521,7 +1529,6 @@ void Game::renderHUD()
 	float margin = 8.0f;
 	float bar_h = window_height * health_bar_height_ratio;
 
-	// Split-screen VERTICAL (Izquierda / Derecha)
 	float viewport_w = window_width * 0.5f;
 
 	float slot_size = std::min(bar_h * 1.4f, viewport_w * 0.16f) * 2.0f;
@@ -1644,7 +1651,6 @@ void Game::playMusic(const char* filename, float volume = 0.4f){
 }
 
 void Game::playMenuMusic() {
-	// Si ya hay música sonando, no hacemos nada.
 	if (music_channel != 0 && BASS_ChannelIsActive(music_channel) == BASS_ACTIVE_PLAYING)
 		return;
 

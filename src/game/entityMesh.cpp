@@ -87,7 +87,6 @@ EntityMesh::EntityMesh(Mesh* mesh, const Material& material)
 
         for (int i = 0; i < 8; i++) {
 
-            // Conversión de ejes.
             Vector3 p(
                 corners[i].x,
                 -corners[i].z,
@@ -343,7 +342,6 @@ void EntityMesh::render(Camera* camera) {
     if (isInstanced && !models.empty()) {
         Matrix44 parent_matrix;
         if (parent) {
-            //Preguntar porque esto es con parents
             parent_matrix = parent->getGlobalMatrix();
         }
 
@@ -391,10 +389,8 @@ void EntityMesh::render(Camera* camera) {
     //debug
     shader->disable();
 
-    // Dibujar los hijos normalmente
     Entity::render(camera);
 
-    // Dibujar AABB si la entidad tiene colision
     if (Entity::show_collision_debug && !shadow_pass && is_collidable && collider_type == ColliderType::AABB_BOX)
     {
         AABB box = getAABB();

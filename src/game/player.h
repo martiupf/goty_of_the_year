@@ -120,12 +120,12 @@ public:
 	bool jump_queued = false;
 	float post_dash_jump_timer = 0.0f;
 	float time_since_grounded = 0.0f;
-	float dash_cooldown = 0.0f; // Opcional, para no spamearlo en el aire
+	float dash_cooldown = 0.0f;
 	Vector3 dash_dir;
 
 	bool can_dash = true;
-	const float DASH_DURATION = 0.1f; // Segundos que dura el impulso
-	const float DASH_METERS = 5.0f;   // Distancia total que recorre
+	const float DASH_DURATION = 0.1f;
+	const float DASH_METERS = 5.0f;
 
 	Player(Vector3 start_position, Mesh* mesh);
 	void update(float delta_time) override;

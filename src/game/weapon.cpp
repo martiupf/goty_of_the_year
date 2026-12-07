@@ -245,7 +245,6 @@ void Weapon::update(float delta_time)
         return false;
         };
 
-    // Colisión eje X
     Vector3 pos = model.getTranslation();
     model.setTranslation(pos + Vector3(velocity.x * delta_time, 0.0f, 0.0f));
     if (collidesWithMap()) {
@@ -253,7 +252,6 @@ void Weapon::update(float delta_time)
         velocity.x = 0.0f;
     }
 
-    // Colisión eje Z
     pos = model.getTranslation();
     model.setTranslation(pos + Vector3(0.0f, 0.0f, velocity.z * delta_time));
     if (collidesWithMap()) {
@@ -261,13 +259,11 @@ void Weapon::update(float delta_time)
         velocity.z = 0.0f;
     }
 
-    // Colisión eje Y
     pos = model.getTranslation();
     model.setTranslation(pos + Vector3(0.0f, velocity.y * delta_time, 0.0f));
     if (collidesWithMap()) {
         model.setTranslation(pos);
         if (velocity.y < 0.0f) {
-            // Fricción al apoyar en el suelo para que frene tras deslizarse un poco
             float damping = std::min(1.0f, 10.0f * delta_time);
             velocity.x *= (1.0f - damping);
             velocity.z *= (1.0f - damping);

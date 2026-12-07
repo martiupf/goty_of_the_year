@@ -127,6 +127,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE OpenGL::GL OpenGL::GLU)
 # bass
 if (WIN32)
     target_link_libraries(${PROJECT_NAME} PUBLIC "${DIR_LIBS}/bass/bass.lib")
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${DIR_ROOT}/bass.dll"
+            "$<TARGET_FILE_DIR:${PROJECT_NAME}>/bass.dll"
+    )
 elseif (APPLE)
     target_link_libraries(${PROJECT_NAME} PUBLIC "${DIR_LIBS}/bass/libbass.dylib")
 else()

@@ -39,13 +39,11 @@ bool SceneParser::parse(const char* filename, Entity* root)
 
     int mesh_count = 0;
 
-    // Leer los objetos de la escena.
     while (file >> mesh_name >> model_data)
     {
         if (mesh_name.empty() || mesh_name[0] == '#')
             continue;
 
-        // Obtener los 16 valores de la matriz.
         std::vector<std::string> tokens =
             tokenize(model_data, ",");
 
@@ -73,7 +71,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
             continue;
         }
 
-        // Agrupar objetos que utilizan la misma malla.
         sRenderData& render_data = meshes_to_load[mesh_name];
 
         render_data.models.push_back(model);
@@ -81,7 +78,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
         mesh_count++;
     }
 
-    // Crear las entidades.
     bool mesh_load_failed = false;
     for (auto data : meshes_to_load)
     {
@@ -112,10 +108,8 @@ bool SceneParser::parse(const char* filename, Entity* root)
         if (!new_entity)
             continue;
 
-        // Guardar el nombre original.
         new_entity->name = data.first;
 
-        // Convertir el nombre a minúsculas y extraer el nombre base del archivo (sin carpetas)
         std::string name_lower = data.first;
         std::transform(
             name_lower.begin(),
@@ -131,14 +125,12 @@ bool SceneParser::parse(const char* filename, Entity* root)
             ? name_lower.substr(last_slash + 1)
             : name_lower;
 
-        // Detectar objetos colisionables.
         if (name_lower.find("aabb") != std::string::npos)
         {
             new_entity->is_collidable = true;
             new_entity->collider_type =
                 ColliderType::AABB_BOX;
 
-            // 1. Sacar la escala de la matriz del objeto (ej. 40, 0.5, 40)
             const Matrix44& m = render_data.models[0];
             Vector3 scale(
                 Vector3(m.m[0], m.m[1], m.m[2]).length(),
@@ -146,7 +138,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
                 Vector3(m.m[8], m.m[9], m.m[10]).length()
             );
 
-            // 2. Aplicar el tamaño real de la malla escalado al AABB
             Vector3 b_min = mesh->box.center - mesh->box.halfsize;
             Vector3 b_max = mesh->box.center + mesh->box.halfsize;
 
@@ -186,7 +177,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
                 ColliderType::NO_COLLISION;
         }
 
-        // Configurar instancing.
         if (render_data.models.size() > 1)
         {
             new_entity->isInstanced = true;
@@ -197,7 +187,6 @@ bool SceneParser::parse(const char* filename, Entity* root)
             new_entity->model = render_data.models[0];
         }
 
-        // Añadir la entidad al escenario.
         root->addChild(new_entity);
     }
 
