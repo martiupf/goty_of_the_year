@@ -126,8 +126,15 @@ public:
 	std::vector<std::string> map_files;
 
 	//music
+	std::vector<std::string> map_music = {
+		"data/music/eltnum.mp3",
+		"data/music/dedede.mp3",
+		"data/music/finaldestination.mp3"
+	};
 	HCHANNEL music_channel = 0;
-	void playMusic(const char* filename);
+	void playMusic(const char* filename, float volume);
+	void playMenuMusic();
+	void playMapMusic();
 	void stopMusic();
 
 	Game( int window_width, int window_height, SDL_Window* window );

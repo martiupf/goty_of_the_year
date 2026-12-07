@@ -156,6 +156,7 @@ void Player::update(float delta_time)
 
                 Player* target_player = dynamic_cast<Player*>(map_entity);
                 if (target_player) {
+                    Audio::Play("data/sfx/punch.mp3", 0.2f);
                     target_player->takeDamage(PUNCH_DAMAGE);
                     target_player->applyKnockback(punch_obb.forward);
                     punch_hit_entities.push_back(map_entity);
@@ -708,6 +709,7 @@ bool Player::tryMoveAxis(Vector3 delta_move, float step_height)
 
 void Player::takeDamage(float amount)
 {
+    Audio::Play("data/sfx/pain.mp3", 0.2f );
     impulse_factor += amount;
     flash_timer = 0.15f;
 }
@@ -721,6 +723,7 @@ void Player::punch(int slot)
 
         if (weapon_slots[slot]->type == Weapon::DOUBLE_JUMPER) {
             if (can_double_jump && dash_time <= 0.0f && knockback_stun_timer <= 0.0f) {
+                Audio::Play("data/sfx/gravitycoil.wav", 0.3f);
                 updateAnimation(JUMPING);
                 vertical_velocity = DOUBLE_JUMP_SPEED;
                 is_grounded = false;
@@ -804,8 +807,11 @@ void Player::punch(int slot)
             }
         }
 
-        else if (weapon_slots[slot]->type == Weapon::SWORD
-            || weapon_slots[slot]->type == Weapon::BASEBALL_BAT) {
+        else if (weapon_slots[slot]->type == Weapon::SWORD) {
+            meleeWeaponAttack(slot);
+        } 
+
+        else if (weapon_slots[slot]->type == Weapon::BASEBALL_BAT) {
             meleeWeaponAttack(slot);
         }
         return;
@@ -965,6 +971,9 @@ void Player::meleeWeaponAttack(int slot)
         ? BASEBALL_BAT_ANIMATION_DURATION
         : SWORD_ANIMATION_DURATION;
     sword_hit_entities.clear();
+
+    if (active_melee_weapon_type == Weapon::SWORD)
+        Audio::Play("data/sfx/sword.wav");
 
     updateAnimation(SWORD);
 }

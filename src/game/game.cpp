@@ -177,6 +177,7 @@ Game::Game(int window_width, int window_height, SDL_Window* window)
 
 	preloadGameAssets();
 
+	Audio::Init();
 	initTitle();
 }
 
@@ -267,6 +268,8 @@ void Game::initTitle() {
 
 	start_button = new Button(window_width / 2.0f -  200.0f, 300, 400, 60, Texture::Get("data/textures/start_button2.png") );
 	tutorial_button = new Button(window_width / 2.0f -  200.0f, 400, 400, 60, Texture::Get("data/textures/tutorial_button.png"));
+
+	playMenuMusic();
 }
 
 void setPreviewLighting(Entity* entity)
@@ -326,6 +329,8 @@ void Game::initMapSelect()
 		game_state = TITLE;
 		return;
 	}
+
+	playMenuMusic();
 
 	map_select_background = Texture::Get("data/textures/title_background3.png");
 	left_arrow = new Button(20, 250, 30, 30, Texture::Get("data/textures/left_arrow.png") );
@@ -423,6 +428,13 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 14: modelos de armas precargados" << std::endl;
 
+	stopMusic();
+
+	if (selected_map < 0 || selected_map >= map_music.size())
+		return;
+
+	playMusic(map_music[selected_map].c_str(), 0.4f);
+
 	std::cout << "BATTLE 15: initBattle terminado" << std::endl;
 }
 
@@ -450,6 +462,9 @@ void Game::initVictoryScreen()
 	victory_camera = new Camera();
 	victory_camera->lookAt(Vector3(0, 4, 12), Vector3(0, 2, 0), Vector3(0, 1, 0));
 	victory_camera->setPerspective( 45.f, (float)window_width / window_height, 0.1f, 1000.f);
+
+	stopMusic();
+	playMusic("data/music/wario.mp3", 0.2);
 }
 
 void Game::updateWeaponSpawning(float delta_time)
@@ -1151,11 +1166,9 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 			else if (play_map_button->is_clicked(event))
 			{
 				winner = NO_WINNER;
-
 				game_state = BATTLE;
 
 				initBattle();
-
 				setMouseLocked(true);
 			}
 		}
@@ -1174,6 +1187,7 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 			if (return_title_button->is_clicked(event)) {
 				winner = NO_WINNER;
 				game_state = MAP_SELECT;
+				stopMusic();
 				initMapSelect();
 				setMouseLocked(false);
 			}
@@ -1553,15 +1567,24 @@ void Player::updateAnimation(AnimationState new_state)
 	}
 }
 
-void Game::playMusic(const char* filename)
-{
+void Game::playMusic(const char* filename, float volume = 0.4f){
 	stopMusic();
 
-	music_channel = Audio::Play(filename, 0.4f, BASS_SAMPLE_LOOP);
+	music_channel = Audio::Play(filename, volume, BASS_SAMPLE_LOOP);
+	std::cout << "[MUSIC] Playing " << filename << std::endl;
 }
 
-void Game::stopMusic()
-{
+void Game::playMenuMusic() {
+	// Si ya hay música sonando, no hacemos nada.
+	if (music_channel != 0 && BASS_ChannelIsActive(music_channel) == BASS_ACTIVE_PLAYING)
+		return;
+
+	music_channel = Audio::Play("data/music/gathersundernight.mp3", 0.4f, BASS_SAMPLE_LOOP);
+	std::cout << "[MUSIC] Playing menu music" << std::endl;
+	
+}
+
+void Game::stopMusic() {
 	if (music_channel != 0) {
 		Audio::Stop(music_channel);
 		music_channel = 0;

@@ -4,6 +4,7 @@
 #include "game/entityMesh.h"
 #include "weapon.h"
 #include "framework/animation.h"
+#include "framework/audio.h"
 
 enum AnimationState {
 	IDLE,
