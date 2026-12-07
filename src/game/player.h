@@ -54,8 +54,8 @@ public:
 	const float FIREBALL_COOLDOWN = 0.5f;
 	const float HAMMER_COOLDOWN = 0.7f;
 	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.5f;
-	static constexpr float HAMMER_IMPULSE_FACTOR = 0.55f;
-	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 0.7f;
+	static constexpr float HAMMER_IMPULSE_FACTOR = 0.7f;
+	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 1.5f;
 	static constexpr float DEADZONE_Y = -50.0f;
 
 	float sword_time = 0.0f;
@@ -66,14 +66,14 @@ public:
 	const float SWORD_WINDUP_DURATION = 0.6f;
 	const float SWORD_DURATION = 0.35f;
 	const float SWORD_RECOVERY = 0.45f;
-	const float SWORD_DAMAGE = 20.0f;
-	static constexpr float SWORD_IMPULSE_FACTOR = 0.2f;
+	const float SWORD_DAMAGE = 10.0f;
+	static constexpr float SWORD_IMPULSE_FACTOR = 0.3f;
 	const float BASEBALL_BAT_ANIMATION_DURATION = 0.8f;
 	const float BASEBALL_BAT_WINDUP_DURATION = 0.6f;
 	const float BASEBALL_BAT_DURATION = 0.35f;
 	const float BASEBALL_BAT_RECOVERY = 0.45f;
-	const float BASEBALL_BAT_DAMAGE = 20.0f;
-	static constexpr float BASEBALL_BAT_IMPULSE_FACTOR = 0.5f;
+	const float BASEBALL_BAT_DAMAGE = 6.0f;
+	static constexpr float BASEBALL_BAT_IMPULSE_FACTOR = 0.9f;
 	Weapon::WeaponType active_melee_weapon_type = Weapon::SWORD;
 	int active_melee_weapon_slot = -1;
 
