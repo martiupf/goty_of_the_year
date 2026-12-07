@@ -49,7 +49,7 @@ public:
 	float hammer_cooldown = 0.0f;
 	const float PUNCH_DURATION = 0.4f;
 	const float PUNCH_RECOVERY = 0.5f;
-	const float PUNCH_DAMAGE = 10.0f;
+	const float PUNCH_DAMAGE = 3.5f;
 	static constexpr float PUNCH_IMPULSE_FACTOR = 0.1f;
 	const float FIREBALL_COOLDOWN = 0.5f;
 	const float HAMMER_COOLDOWN = 0.7f;
