@@ -29,6 +29,7 @@ enum CameraMode {
 enum GameState {
 	TITLE,
 	MAP_SELECT,
+	TUTORIAL,
 	BATTLE,
 	VICTORY_SCREEN
 };
@@ -96,6 +97,7 @@ public:
 	Texture* title_background;
 	Button* start_button;
 	Button* tutorial_button;
+	Texture* tutorial;
 
 	//map selector
 	Entity* preview_root = nullptr;

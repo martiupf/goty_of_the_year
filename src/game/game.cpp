@@ -269,6 +269,8 @@ void Game::initTitle() {
 	start_button = new Button(window_width / 2.0f -  200.0f, 300, 400, 60, Texture::Get("data/textures/start_button2.png") );
 	tutorial_button = new Button(window_width / 2.0f -  200.0f, 400, 400, 60, Texture::Get("data/textures/tutorial_button.png"));
 
+	tutorial = Texture::Get("data/textures/tutorial.png");
+
 	playMenuMusic();
 }
 
@@ -849,6 +851,35 @@ void Game::render(void)
 
 		glEnable(GL_DEPTH_TEST);
 	}
+	else if (game_state == TUTORIAL)
+	{
+		glViewport(0, 0, window_width, window_height);
+
+		glDisable(GL_DEPTH_TEST);
+		glDisable(GL_CULL_FACE);
+		glUseProgram(0);
+
+		glMatrixMode(GL_PROJECTION);
+		glPushMatrix();
+		glLoadIdentity();
+		glOrtho(0, window_width, window_height, 0, -1, 1);
+
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glLoadIdentity();
+
+		renderTexture(tutorial, 0, 0, window_width, window_height);
+
+		glPopMatrix();
+
+		glMatrixMode(GL_PROJECTION);
+		glPopMatrix();
+
+		glMatrixMode(GL_MODELVIEW);
+
+		glEnable(GL_DEPTH_TEST);
+		glEnable(GL_CULL_FACE);
+	}
 	else if (game_state == MAP_SELECT)
 	{
 		glViewport(0, 0, window_width, window_height);
@@ -1135,11 +1166,15 @@ void Game::onMouseButtonDown(SDL_MouseButtonEvent event)
 			}
 
 			if (tutorial_button->is_clicked(event)) {
-				
-
+				game_state = TUTORIAL;
 			}
 		}
 
+		return;
+	}
+	else if (game_state == TUTORIAL)
+	{
+		game_state = TITLE;
 		return;
 	}
 	else if (game_state == MAP_SELECT) {
