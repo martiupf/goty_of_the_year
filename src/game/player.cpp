@@ -786,15 +786,36 @@ void Player::punch(int slot)
                 Vector3 destination = projectile->model.getTranslation();
                 destination.y += 0.5f;
 
-                active_teleporter_projectiles[slot] = nullptr;
-                projectile->destroy();
-
+                const Vector3 original_position = model.getTranslation();
                 model.setTranslation(destination);
-                vertical_velocity = 0.0f;
-                knockback_vel = Vector3(0.0f, 0.0f, 0.0f);
-                dash_time = 0.0f;
-                is_jump_held = false;
-                is_grounded = false;
+
+                bool destination_collides = false;
+                World* world = World::getInstance();
+                if (world && world->root) {
+                    for (Entity* map_entity : world->root->children) {
+                        if (map_entity == this || !map_entity->is_collidable)
+                            continue;
+
+                        if (checkCollision(map_entity)) {
+                            destination_collides = true;
+                            break;
+                        }
+                    }
+                }
+
+                model.setTranslation(original_position);
+
+                if (!destination_collides) {
+                    active_teleporter_projectiles[slot] = nullptr;
+                    projectile->destroy();
+
+                    model.setTranslation(destination);
+                    vertical_velocity = 0.0f;
+                    knockback_vel = Vector3(0.0f, 0.0f, 0.0f);
+                    dash_time = 0.0f;
+                    is_jump_held = false;
+                    is_grounded = false;
+                }
             }
             else {
                 Vector3 forward(-sinf(current_yaw), 0.0f, cosf(current_yaw));
