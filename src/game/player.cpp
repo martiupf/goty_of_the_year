@@ -158,7 +158,7 @@ void Player::update(float delta_time)
                 if (target_player) {
                     Audio::Play("data/sfx/punch.mp3", 0.2f);
                     target_player->takeDamage(PUNCH_DAMAGE);
-                    target_player->applyKnockback(punch_obb.forward);
+                    target_player->applyKnockback(punch_obb.forward, PUNCH_IMPULSE_FACTOR);
                     punch_hit_entities.push_back(map_entity);
                 }
             }
@@ -224,8 +224,11 @@ void Player::update(float delta_time)
             const float melee_damage = active_melee_weapon_type == Weapon::BASEBALL_BAT
                 ? BASEBALL_BAT_DAMAGE
                 : SWORD_DAMAGE;
+            const float weapon_impulse_factor = active_melee_weapon_type == Weapon::BASEBALL_BAT
+                ? BASEBALL_BAT_IMPULSE_FACTOR
+                : SWORD_IMPULSE_FACTOR;
             target_player->takeDamage(melee_damage);
-            target_player->applyKnockback(sword_obb.forward);
+            target_player->applyKnockback(sword_obb.forward, weapon_impulse_factor);
 
             sword_hit_entities.push_back(map_entity);
         }
@@ -882,10 +885,10 @@ PunchOBB Player::getSwordOBB()
     return obb;
 }
 
-void Player::applyKnockback(Vector3 direction)
+void Player::applyKnockback(Vector3 direction, float weapon_impulse_factor)
 {
-    // A 100.0f de impulse_factor alcanza la fuerza antigua de 0 HP, y sigue escalando sin techo estilo Smash
-    float impulse_ratio = std::max(0.0f, impulse_factor / 100.0f);
+    const float impulse_ratio = std::max(0.0f,
+        impulse_factor / 100.0f * weapon_impulse_factor);
 
     float base_horizontal = 25.0f;
     float bonus_horizontal = 75.0f;
@@ -911,10 +914,11 @@ void Player::applyKnockback(Vector3 direction)
     knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
 }
 
-void Player::applyBlastImpulse(Vector3 direction, float strength)
+void Player::applyBlastImpulse(Vector3 direction, float strength, float weapon_impulse_factor)
 {
     strength = std::max(0.0f, std::min(strength, 1.0f));
-    const float impulse_ratio = std::max(0.0f, impulse_factor / 100.0f);
+    const float impulse_ratio = std::max(0.0f,
+        impulse_factor / 100.0f + weapon_impulse_factor);
     direction.y = 0.0f;
     if (direction.length() > 0.001f)
         direction.normalize();

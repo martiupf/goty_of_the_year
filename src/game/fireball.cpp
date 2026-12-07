@@ -56,7 +56,7 @@ void Fireball::update(float delta_time)
                 Player* target_player = dynamic_cast<Player*>(map_entity);
                 if (target_player) {
                     target_player->takeDamage(damage);
-                    target_player->applyKnockback(direction);
+                    target_player->applyKnockback(direction, Player::FIREBALL_IMPULSE_FACTOR);
                 }
                 if (parent) {
                     parent->removeChild(this);

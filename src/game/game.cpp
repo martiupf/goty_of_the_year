@@ -18,6 +18,9 @@ Game* Game::instance = NULL;
 
 namespace
 {
+	constexpr float WEAPON_SPAWN_INTERVAL = 1.0f;
+	constexpr size_t MAX_GROUND_WEAPONS = 5;
+
 	std::string normalizeMapName(std::string name)
 	{
 		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
@@ -426,7 +429,7 @@ void Game::initBattle() {
 
 	std::cout << "BATTLE 13: jugadores añadidos al mundo" << std::endl;
 
-	weapon_spawn_timer = 5.0f;
+	weapon_spawn_timer = WEAPON_SPAWN_INTERVAL;
 
 	std::cout << "BATTLE 14: modelos de armas precargados" << std::endl;
 
@@ -471,13 +474,10 @@ void Game::initVictoryScreen()
 
 void Game::updateWeaponSpawning(float delta_time)
 {
-	constexpr float SPAWN_INTERVAL = 5.0f;
-	constexpr size_t MAX_GROUND_WEAPONS = 2;
-
 	weapon_spawn_timer -= delta_time;
 	if (weapon_spawn_timer > 0.0f)
 		return;
-	weapon_spawn_timer = SPAWN_INTERVAL;
+	weapon_spawn_timer = WEAPON_SPAWN_INTERVAL;
 
 	World* world = World::getInstance();
 	if (!world->root || available_weapon_types.empty() || weapon_spawn_points.empty())
@@ -544,7 +544,7 @@ bool Game::loadMap(const char* scene_filepath)
 	}
 	player_spawn_points = parser.player_spawn_points;
 	weapon_spawn_points = parser.weapon_spawn_points;
-	weapon_spawn_timer = 5.0f;
+	weapon_spawn_timer = WEAPON_SPAWN_INTERVAL;
 	available_weapon_types = Weapon::discoverAvailableTypes();
 	Weapon::preloadAssets(available_weapon_types);
 	std::cout << " + Weapon assets preloaded: "

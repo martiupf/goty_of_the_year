@@ -95,7 +95,7 @@ void ImpulseGrenade::explode()
 
         const float strength = 1.0f - distance / blast_radius;
         player->takeDamage(blast_damage * strength);
-        player->applyBlastImpulse(offset, strength);
+        player->applyBlastImpulse(offset, strength, Player::IMPULSE_GRENADE_IMPULSE_FACTOR);
     }
 }
 

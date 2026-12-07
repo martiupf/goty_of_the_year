@@ -58,7 +58,7 @@ void HammerProjectile::update(float delta_time)
                 if (target) {
                     target->takeDamage(damage);
                     Vector3 knockback_direction(velocity.x, 0.0f, velocity.z);
-                    target->applyKnockback(knockback_direction);
+                    target->applyKnockback(knockback_direction, Player::HAMMER_IMPULSE_FACTOR);
                 }
                 destroy();
                 return;
