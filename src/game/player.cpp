@@ -887,16 +887,16 @@ PunchOBB Player::getSwordOBB()
 
 void Player::applyKnockback(Vector3 direction, float weapon_impulse_factor)
 {
-    const float impulse_ratio = std::max(0.0f,
-        impulse_factor / 100.0f * weapon_impulse_factor);
+    const float impulse_ratio = std::max(0.0f, impulse_factor / 100.0f);
+    const float weapon_scale = std::max(0.0f, weapon_impulse_factor);
 
     float base_horizontal = 25.0f;
     float bonus_horizontal = 75.0f;
     float base_vertical = 4.0f;
     float bonus_vertical = 6.0f;
 
-    float horizontal_force = base_horizontal + bonus_horizontal * impulse_ratio;
-    float vertical_force = base_vertical + bonus_vertical * impulse_ratio;
+    float horizontal_force = weapon_scale * (base_horizontal + bonus_horizontal * impulse_ratio);
+    float vertical_force = weapon_scale * (base_vertical + bonus_vertical * impulse_ratio);
 
     direction.y = 0.0f;
     if (direction.length() > 0.001f) {
@@ -911,7 +911,7 @@ void Player::applyKnockback(Vector3 direction, float weapon_impulse_factor)
     is_jump_held = false;
     jump_hold_time = MAX_JUMP_HOLD;
     dash_time = 0.0f;
-    knockback_stun_timer = 0.2f + 0.25f * impulse_ratio;
+    knockback_stun_timer = weapon_scale * (0.2f + 0.25f * impulse_ratio);
 }
 
 void Player::applyBlastImpulse(Vector3 direction, float strength, float weapon_impulse_factor)
