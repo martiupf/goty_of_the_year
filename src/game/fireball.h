@@ -13,7 +13,7 @@ public:
     Vector3 direction = Vector3(0.0f, 0.0f, 1.0f);
     float speed = 18.0f;
     float lifetime = 5.0f;
-    float damage = 10.0f;
+    float damage = 4.0f;
 
     Fireball(Vector3 start_pos, Vector3 dir, Player* owner_player);
 

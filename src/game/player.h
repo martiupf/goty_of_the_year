@@ -51,9 +51,9 @@ public:
 	const float PUNCH_RECOVERY = 0.5f;
 	const float PUNCH_DAMAGE = 3.5f;
 	static constexpr float PUNCH_IMPULSE_FACTOR = 0.35f;
-	const float FIREBALL_COOLDOWN = 0.5f;
+	const float FIREBALL_COOLDOWN = 0.3f;
 	const float HAMMER_COOLDOWN = 0.7f;
-	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.5f;
+	static constexpr float FIREBALL_IMPULSE_FACTOR = 0.6f;
 	static constexpr float HAMMER_IMPULSE_FACTOR = 0.55f;
 	static constexpr float IMPULSE_GRENADE_IMPULSE_FACTOR = 0.7f;
 	static constexpr float DEADZONE_Y = -50.0f;
