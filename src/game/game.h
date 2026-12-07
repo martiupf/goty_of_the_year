@@ -69,6 +69,7 @@ public:
 	Player* player2 = nullptr;
 	float cam2_yaw = 0.0f;
 	float cam2_pitch = 0.5f;
+	bool player2_dash_trigger_held = false;
 	std::vector<Vector3> player_spawn_points;
 	std::vector<Vector3> weapon_spawn_points;
 	std::vector<Weapon::WeaponType> available_weapon_types;
